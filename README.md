@@ -1,48 +1,80 @@
+<div align="center">
+
+<img src="icons/128.png" width="88" alt="">
+
 # Relevés financiers pour eBay
 
-Extension Chrome et Firefox qui télécharge tous tes relevés financiers eBay.fr en PDF, en un clic.
+Télécharge tous tes relevés financiers eBay.fr en PDF, en un clic.
+
+![Chrome 116+](https://img.shields.io/badge/Chrome-116%2B-0f6b57)
+![Firefox 140+](https://img.shields.io/badge/Firefox-140%2B-0f6b57)
+![Manifest V3](https://img.shields.io/badge/Manifest-V3-0f6b57)
+[![Licence MIT](https://img.shields.io/badge/Licence-MIT-0f6b57)](LICENSE)
+
+</div>
+
+## ✨ Ce que fait l'extension
+
+- **Tout en une fois** : relevés récapitulatifs et détaillés, classés par type et nommés par mois.
+- **Relevés anciens compris** : elle demande à eBay ceux qui ne sont pas prêts, attend, puis les télécharge.
+- **Reprise** : elle ignore les relevés déjà téléchargés.
+- **Prudente** : si eBay demande une vérification ou refuse une requête, elle s'arrête.
 
 ```
 Téléchargements/releves-ebay/
-├── recapitulatif/2026-11_releve-ebay_recapitulatif.pdf ...
-├── detaille/2026-11_releve-ebay_detaille.pdf ...
+├── recapitulatif/2026-11_releve-ebay_recapitulatif.pdf
+├── detaille/2026-11_releve-ebay_detaille.pdf
 └── rapport.txt
 ```
 
-- Aucun mot de passe : l'extension utilise la session eBay déjà ouverte.
-- Aucune donnée envoyée ailleurs : tout reste dans le navigateur.
-- eBay ne garde pas les anciens relevés détaillés prêts à télécharger. L'extension les demande par groupes de 5, attend, puis les télécharge.
-- Si eBay demande une vérification ou refuse une requête, elle s'arrête.
+## 🔒 Vie privée
 
-## Installer
+Aucun mot de passe demandé : l'extension utilise ta session eBay déjà ouverte. Elle n'envoie rien à des tiers, les PDF vont directement d'eBay à ton ordinateur.
 
-**Chrome, Edge, Brave** : décompresser l'archive `chrome`, ouvrir `chrome://extensions`, activer « Mode développeur », puis « Charger l'extension non empaquetée ».
+## 📦 Installer
 
-**Firefox (140 ou plus)** : ouvrir `about:debugging#/runtime/this-firefox`, puis « Charger un module temporaire » et choisir l'archive `firefox`. Firefox la retire au redémarrage tant qu'elle n'est pas signée par Mozilla.
+Télécharge le projet (**Code > Download ZIP**) et décompresse-le.
 
-## Utiliser
+**Chrome, Edge, Brave**
 
-1. Se connecter à eBay, puis cliquer sur l'icône de l'extension.
-2. Choisir la période et les types de relevés, puis « Tout télécharger ».
-3. Garder l'onglet ouvert jusqu'à la fin.
+1. Ouvre `chrome://extensions` et active le **Mode développeur**.
+2. Clique sur **Charger l'extension non empaquetée**.
+3. Choisis le dossier `extensions/chrome`.
 
-Si le navigateur demande où enregistrer chaque fichier, désactiver cette option dans ses réglages de téléchargement.
+**Firefox**
 
-« Ignorer ceux déjà téléchargés » se base sur une liste gardée dans l'extension. Décocher la case pour reprendre des fichiers supprimés.
+1. Ouvre `about:debugging#/runtime/this-firefox`.
+2. Clique sur **Charger un module temporaire**.
+3. Choisis le fichier `extensions/firefox/manifest.json`.
 
-## Développer
+Firefox retire l'extension au redémarrage, car elle n'est pas signée par Mozilla.
 
-```
+## 🚀 Utiliser
+
+1. Connecte-toi à eBay, puis clique sur l'icône de l'extension.
+2. Choisis la période et les types de relevés, puis **Tout télécharger**.
+3. Garde l'onglet ouvert jusqu'à la fin.
+
+💡 Le navigateur demande où enregistrer chaque fichier ? Désactive cette option dans ses réglages de téléchargement.
+
+💡 Tu as supprimé des PDF et tu veux les reprendre ? Décoche **Ignorer ceux déjà téléchargés**.
+
+## ⚠️ Limites
+
+- eBay.fr uniquement. L'extension utilise des adresses internes d'eBay, qui peuvent changer sans préavis.
+- Un seul compte eBay par dossier : les relevés d'un second compte remplacent ceux du premier pour les mêmes mois.
+- Si eBay ajoute un second relevé pour un mois déjà téléchargé, il peut remplacer le premier.
+
+## 🛠️ Développer
+
+```bash
 python3 scripts/build.py          # crée dist/
-node --test tests/core.test.js    # tests des dates et des noms
+node --test tests/core.test.js    # tests unitaires
 python3 tests/e2e.py              # parcours complet sur une fausse page (Playwright)
 ```
 
 Fonctionnement interne, réglages et publication : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-## Limites
+---
 
-- eBay.fr uniquement. L'extension s'appuie sur des adresses internes d'eBay, qui peuvent changer sans préavis.
-- Projet indépendant, ni affilié à eBay ni approuvé par eBay. Vérifie les conditions d'utilisation d'eBay avant de l'utiliser.
-
-Licence MIT.
+Projet indépendant, ni affilié à eBay ni approuvé par eBay. Vérifie les conditions d'utilisation d'eBay avant de l'utiliser. Licence [MIT](LICENSE).
