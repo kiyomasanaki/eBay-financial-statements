@@ -2,79 +2,79 @@
 
 <img src="icons/128.png" width="88" alt="">
 
-# Relevés financiers pour eBay
+# Financial Statements for eBay
 
-Télécharge tous tes relevés financiers eBay.fr en PDF, en un clic.
+Download all your eBay.fr financial statements as PDFs, in one click.
 
 ![Chrome 116+](https://img.shields.io/badge/Chrome-116%2B-0f6b57)
 ![Firefox 140+](https://img.shields.io/badge/Firefox-140%2B-0f6b57)
 ![Manifest V3](https://img.shields.io/badge/Manifest-V3-0f6b57)
-[![Licence MIT](https://img.shields.io/badge/Licence-MIT-0f6b57)](LICENSE)
+[![MIT License](https://img.shields.io/badge/License-MIT-0f6b57)](LICENSE)
 
 </div>
 
-## ✨ Ce que fait l'extension
+## ✨ What it does
 
-- **Tout en une fois** : relevés récapitulatifs et détaillés, classés par type et nommés par mois.
-- **Relevés anciens compris** : elle demande à eBay ceux qui ne sont pas prêts, attend, puis les télécharge.
-- **Reprise** : elle ignore les relevés déjà téléchargés.
-- **Prudente** : si eBay demande une vérification ou refuse une requête, elle s'arrête.
+- **Everything at once**: summary and detailed statements, sorted by type and named by month.
+- **Older statements included**: it asks eBay for those that are not ready, waits, then downloads them.
+- **Resumes**: it skips statements you already downloaded.
+- **Careful**: if eBay asks for a verification or refuses a request, it stops.
 
 ```
-Téléchargements/releves-ebay/
-├── recapitulatif/2026-11_releve-ebay_recapitulatif.pdf
-├── detaille/2026-11_releve-ebay_detaille.pdf
-└── rapport.txt
+Downloads/ebay-statements/
+├── summary/2026-11_ebay-statement_summary.pdf
+├── detailed/2026-11_ebay-statement_detailed.pdf
+└── report.txt
 ```
 
-## 🔒 Vie privée
+## 🔒 Privacy
 
-Aucun mot de passe demandé : l'extension utilise ta session eBay déjà ouverte. Elle n'envoie rien à des tiers, les PDF vont directement d'eBay à ton ordinateur.
+No password needed: the extension uses your open eBay session. It sends nothing to third parties, and the PDFs go straight from eBay to your computer.
 
-## 📦 Installer
+## 📦 Install
 
-Télécharge le projet (**Code > Download ZIP**) et décompresse-le.
+Download the project (**Code > Download ZIP**) and unzip it.
 
 **Chrome, Edge, Brave**
 
-1. Ouvre `chrome://extensions` et active le **Mode développeur**.
-2. Clique sur **Charger l'extension non empaquetée**.
-3. Choisis le dossier `extensions/chrome`.
+1. Open `chrome://extensions` and turn on **Developer mode**.
+2. Click **Load unpacked**.
+3. Select the `extensions/chrome` folder.
 
 **Firefox**
 
-1. Ouvre `about:debugging#/runtime/this-firefox`.
-2. Clique sur **Charger un module temporaire**.
-3. Choisis le fichier `extensions/firefox/manifest.json`.
+1. Open `about:debugging#/runtime/this-firefox`.
+2. Click **Load Temporary Add-on**.
+3. Select the `extensions/firefox/manifest.json` file.
 
-Firefox retire l'extension au redémarrage, car elle n'est pas signée par Mozilla.
+Firefox removes the extension on restart because it is not signed by Mozilla.
 
-## 🚀 Utiliser
+## 🚀 Use
 
-1. Connecte-toi à eBay, puis clique sur l'icône de l'extension.
-2. Choisis la période et les types de relevés, puis **Tout télécharger**.
-3. Garde l'onglet ouvert jusqu'à la fin.
+1. Sign in to eBay, then click the extension icon.
+2. Choose the period and the statement types, then click **Download all**.
+3. Keep the tab open until the end.
 
-💡 Le navigateur demande où enregistrer chaque fichier ? Désactive cette option dans ses réglages de téléchargement.
+💡 Does the browser ask where to save each file? Turn that option off in its download settings.
 
-💡 Tu as supprimé des PDF et tu veux les reprendre ? Décoche **Ignorer ceux déjà téléchargés**.
+💡 Deleted some PDFs and want them back? Uncheck **Skip those already downloaded**.
 
-## ⚠️ Limites
+## ⚠️ Limits
 
-- eBay.fr uniquement. L'extension utilise des adresses internes d'eBay, qui peuvent changer sans préavis.
-- Un seul compte eBay par dossier : les relevés d'un second compte remplacent ceux du premier pour les mêmes mois.
-- Si eBay ajoute un second relevé pour un mois déjà téléchargé, il peut remplacer le premier.
+- eBay.fr only. The extension relies on internal eBay addresses, which can change without notice.
+- One eBay account per folder: statements from a second account replace those of the first for the same months.
+- If eBay adds a second statement for a month you already downloaded, it may replace the first one.
 
-## 🛠️ Développer
+## 🛠️ Develop
 
 ```bash
-python3 scripts/build.py          # crée dist/
-node --test tests/core.test.js    # tests unitaires
-python3 tests/e2e.py              # parcours complet sur une fausse page (Playwright)
+python3 scripts/build.py          # creates dist/
+node --test tests/core.test.js    # unit tests
+python3 tests/e2e.py              # full run on a fake page (Playwright)
 ```
 
-Fonctionnement interne, réglages et publication : [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+Internals, settings and releases: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
-Projet indépendant, ni affilié à eBay ni approuvé par eBay. Vérifie les conditions d'utilisation d'eBay avant de l'utiliser. Licence [MIT](LICENSE).
+Independent project, neither affiliated with nor endorsed by eBay. Check eBay's terms of use before using it. [MIT](LICENSE) license.

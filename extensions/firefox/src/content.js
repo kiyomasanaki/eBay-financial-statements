@@ -6,8 +6,8 @@
   const core = globalThis.RFE_CORE;
   const BASE = `${location.origin}/mes/ajax/transaction-reports`;
 
-  class StopError extends Error {}      // l'utilisateur a cliqué sur Arrêter
-  class HaltError extends Error {}      // eBay bloque ou demande une connexion : on n'insiste pas
+  class StopError extends Error {}      // the user clicked Stop
+  class HaltError extends Error {}      // eBay blocks us or asks for a sign-in: do not insist
 
   let abort = null;
   const sleep = (ms) => new Promise((ok, ko) => {
@@ -18,9 +18,9 @@
     signal?.addEventListener('abort', stop, { once: true });
   });
 
-  // ---------- Accès à eBay, avec la session déjà ouverte ----------
-  const LOGIN = 'eBay demande une connexion ou une vérification. Recharge la page, télécharge un relevé à la main, puis relance.';
-  const REFUSED = 'eBay a refusé la demande. J\'arrête par prudence : réessaie plus tard.';
+  // ---------- eBay access, using the session already open ----------
+  const LOGIN = 'eBay is asking for a sign-in or a verification. Reload the page, download one statement by hand, then start again.';
+  const REFUSED = 'eBay refused the request. Stopped as a precaution: try again later.';
 
   async function get(path, params, accept) {
     let busy = false;
@@ -32,7 +32,7 @@
         });
       } catch (e) {
         if (abort.signal.aborted) throw new StopError();
-        if (n >= cfg.attempts) throw new Error('Connexion à eBay impossible');
+        if (n >= cfg.attempts) throw new Error('Could not connect to eBay');
         await sleep(cfg.retryMs);
         continue;
       }
@@ -41,12 +41,12 @@
       if (res.status === 429 || res.status === 503) {
         if (busy) throw new HaltError(REFUSED);
         busy = true;
-        ui.note('eBay est occupé, je patiente une minute...');
+        ui.note('eBay is busy, waiting one minute...');
         await sleep(cfg.busyMs);
         continue;
       }
       if (res.ok) return res;
-      if (n >= cfg.attempts) throw new Error(`eBay a répondu ${res.status}`);
+      if (n >= cfg.attempts) throw new Error(`eBay answered ${res.status}`);
       await sleep(cfg.retryMs);
     }
   }
@@ -61,7 +61,7 @@
 
   async function getPage(offset) {
     const page = core.parsePage(await getJson('get', { limit: cfg.pageSize, offset, q: 'statement' }));
-    if (!page) throw new Error('La liste des relevés est illisible : eBay a peut-être changé sa page');
+    if (!page) throw new Error('Could not read the statement list: eBay may have changed its page');
     page.rows.forEach((r) => { r.offset = offset; });
     return page;
   }
@@ -69,7 +69,7 @@
   async function listAll() {
     const rows = new Map();
     for (let p = 0, offset = 0; p < cfg.maxPages; p++) {
-      ui.note(`Lecture de la liste, page ${p + 1}...`);
+      ui.note(`Reading the list, page ${p + 1}...`);
       const page = await getPage(offset);
       const before = rows.size;
       page.rows.forEach((r) => { if (r.id) rows.set(r.id, r); });
@@ -83,13 +83,13 @@
   const toB64 = (blob) => new Promise((ok, ko) => {
     const r = new FileReader();
     r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1));
-    r.onerror = () => ko(new Error('Lecture du fichier impossible'));
+    r.onerror = () => ko(new Error('Could not read the file'));
     r.readAsDataURL(blob);
   });
 
   async function save(path, blob, mime) {
     const answer = await api.runtime.sendMessage({ type: 'save', path, b64: await toB64(blob), mime });
-    if (!answer?.ok) throw new Error(answer?.error || 'Enregistrement impossible');
+    if (!answer?.ok) throw new Error(answer?.error || 'Could not save the file');
   }
 
   async function fetchPdf(params) {
@@ -97,17 +97,17 @@
     const buf = await res.arrayBuffer();
     if (core.isPdf(new Uint8Array(buf))) return new Blob([buf], { type: 'application/pdf' });
     let data = null;
-    try { data = JSON.parse(new TextDecoder().decode(buf)); } catch { /* ni PDF ni JSON */ }
+    try { data = JSON.parse(new TextDecoder().decode(buf)); } catch { /* neither PDF nor JSON */ }
     if (data?.error === 'auth_required') throw new HaltError(LOGIN);
-    throw new Error('eBay n\'a pas renvoyé un vrai PDF');
+    throw new Error('eBay did not return a real PDF');
   }
 
-  // ---------- Mémoire locale : évite de reprendre ce qui est déjà téléchargé ----------
+  // ---------- Local memory: avoids downloading the same statement twice ----------
   const doneKey = (id, type) => `${id}|${type}`;
   const loadDone = async () => new Set((await api.storage.local.get('done')).done || []);
   const saveDone = (set) => api.storage.local.set({ done: [...set] });
 
-  // ---------- Déroulé ----------
+  // ---------- Main flow ----------
   async function run(opts) {
     abort = new AbortController();
     const done = await loadDone();
@@ -117,21 +117,21 @@
     ui.start();
     try {
       let rows = await listAll();
-      if (!rows.length) throw new HaltError('Aucun relevé financier trouvé sur ce compte.');
+      if (!rows.length) throw new HaltError('No financial statement found on this account.');
       if (opts.limit) rows = rows.slice(0, opts.limit);
       for (const type of ['summary', 'full']) {
         if (!opts[type]) continue;
         for (const row of rows) {
           const t = { row, type, status: 'todo', path: core.pathFor(row, type) };
           if (opts.onlyNew && done.has(doneKey(row.id, type))) t.status = 'skipped';
-          else if (row[type].state === 'absent') { t.status = 'failed'; t.error = 'non proposé par eBay'; }
+          else if (row[type].state === 'absent') { t.status = 'failed'; t.error = 'not offered by eBay'; }
           tasks.push(t);
         }
       }
       ui.progress(tasks);
 
       const download = async (t) => {
-        ui.note(`Téléchargement : ${t.row.stem} (${t.type === 'summary' ? 'récapitulatif' : 'détaillé'})`);
+        ui.note(`Downloading: ${t.row.stem} (${t.type === 'summary' ? 'summary' : 'detailed'})`);
         try {
           await save(t.path, await fetchPdf(t.row[t.type].params), 'application/pdf');
           t.status = 'done';
@@ -149,16 +149,16 @@
       for (const t of tasks) if (t.status === 'todo' && t.row[t.type].state === 'ready') await download(t);
       await prepareAndDownload(tasks.filter((t) => t.status === 'todo'), download, tasks);
     } catch (e) {
-      halted = e instanceof StopError ? 'Arrêté. Relance quand tu veux, je reprendrai où on en était.' : e.message;
+      halted = e instanceof StopError ? 'Stopped. Start again any time to pick up where you left off.' : e.message;
     }
     abort = new AbortController();
-    if (tasks.length) await save(`${core.ROOT}/rapport.txt`, new Blob(['\ufeff' + report(tasks, halted)]), 'text/plain').catch(() => {});
+    if (tasks.length) await save(`${core.ROOT}/report.txt`, new Blob(['\ufeff' + report(tasks, halted)]), 'text/plain').catch(() => {});
     window.removeEventListener('beforeunload', warn);
     abort = null;
     ui.finish(tasks, halted);
   }
 
-  // Demande les relevés par petits groupes, attend eBay, télécharge dès que c'est prêt.
+  // Requests statements in small groups, waits for eBay, downloads each one when ready.
   async function prepareAndDownload(queue, download, all) {
     const waiting = [];
     const begin = Date.now();
@@ -167,7 +167,7 @@
         const t = queue.shift();
         const { state, params } = t.row[t.type];
         if (state === 'request') {
-          ui.note(`Demande à eBay : ${t.row.stem}`);
+          ui.note(`Requesting from eBay: ${t.row.stem}`);
           try {
             await getJson('request/get', params);
           } catch (e) {
@@ -201,7 +201,7 @@
           await download(t);
         } else if (Date.now() - t.since > cfg.prepareTimeoutMs) {
           waiting.splice(waiting.indexOf(t), 1);
-          t.status = 'late'; t.error = 'pas encore prêt chez eBay, relance plus tard';
+          t.status = 'late'; t.error = 'not ready on eBay yet, start again later';
           ui.progress(all);
         }
       }
@@ -209,7 +209,7 @@
   }
 
   function report(tasks, halted) {
-    const label = { done: 'OK', skipped: 'DÉJÀ TÉLÉCHARGÉ', failed: 'ÉCHEC', late: 'PAS ENCORE PRÊT', todo: 'NON TRAITÉ', waiting: 'EN PRÉPARATION' };
+    const label = { done: 'OK', skipped: 'ALREADY SAVED', failed: 'FAILED', late: 'NOT READY YET', todo: 'NOT PROCESSED', waiting: 'IN PREPARATION' };
     const lines = [...tasks].sort((a, b) => a.path.localeCompare(b.path))
       .map((t) => `${label[t.status].padEnd(16)} ${t.path.replace(`${core.ROOT}/`, '')}${t.error ? `  (${t.error})` : ''}`);
     const months = [...new Set(tasks.map((t) => t.row.month).filter(Boolean))].sort();
@@ -223,14 +223,14 @@
         gaps.push(k);
       }
     }
-    return [`Relevés financiers eBay, rapport du ${new Date().toLocaleString('fr-FR')}`,
-      halted ? `Interruption : ${halted}` : 'Terminé',
-      gaps.length ? `Mois sans relevé dans la liste eBay : ${gaps.join(', ')}` : 'Aucun mois manquant dans la période', '', ...lines, ''].join('\r\n');
+    return [`eBay financial statements, report of ${new Date().toLocaleString('en-GB')}`,
+      halted ? `Interrupted: ${halted}` : 'Finished',
+      gaps.length ? `Months without a statement in the eBay list: ${gaps.join(', ')}` : 'No missing month in this period', '', ...lines, ''].join('\r\n');
   }
 
   const warn = (e) => { e.preventDefault(); e.returnValue = ''; };
 
-  // ---------- Panneau ----------
+  // ---------- Panel ----------
   const ui = (() => {
     const host = document.createElement('div');
     host.id = 'rfe-panel';
@@ -265,23 +265,23 @@ button{font:inherit;cursor:pointer;border-radius:8px}
 .hint{color:#555e68;font-size:13px;margin:0}
 [hidden]{display:none!important}
 </style>
-<section class="card" aria-label="Télécharger mes relevés financiers">
-<header><h2>Télécharger mes relevés</h2><button class="min" aria-label="Réduire" aria-expanded="true">−</button></header>
+<section class="card" aria-label="Download my financial statements">
+<header><h2>Download my statements</h2><button class="min" aria-label="Collapse" aria-expanded="true">−</button></header>
 <div class="body">
  <div class="msg" id="msg" role="status" hidden></div>
  <form id="form" class="body" style="padding:0">
-  <label class="col">Période<select id="limit"><option value="0">Tous les relevés</option><option value="12">12 derniers mois</option><option value="2">2 derniers mois (essai)</option></select></label>
-  <label><input type="checkbox" id="summary" checked>Récapitulatifs</label>
-  <label><input type="checkbox" id="full" checked>Relevés détaillés</label>
-  <label><input type="checkbox" id="onlyNew" checked>Ignorer ceux déjà téléchargés</label>
-  <button class="go">Tout télécharger</button>
+  <label class="col">Period<select id="limit"><option value="0">All statements</option><option value="12">Last 12 statements</option><option value="2">Last 2 statements (trial)</option></select></label>
+  <label><input type="checkbox" id="summary" checked>Summary statements</label>
+  <label><input type="checkbox" id="full" checked>Detailed statements</label>
+  <label><input type="checkbox" id="onlyNew" checked>Skip those already downloaded</label>
+  <button class="go">Download all</button>
  </form>
  <div id="run" class="body" style="padding:0" hidden>
-  <div id="bs"><div class="line"><span>Récapitulatifs</span><span id="ns"></span></div><div class="bar"><i id="ws"></i></div></div>
-  <div id="bf"><div class="line"><span>Relevés détaillés</span><span id="nf"></span></div><div class="bar"><i id="wf"></i></div></div>
+  <div id="bs"><div class="line"><span>Summary statements</span><span id="ns"></span></div><div class="bar"><i id="ws"></i></div></div>
+  <div id="bf"><div class="line"><span>Detailed statements</span><span id="nf"></span></div><div class="bar"><i id="wf"></i></div></div>
   <div class="note" role="status"><span class="spin"></span><span id="note"></span></div>
-  <p class="hint">Garde cet onglet ouvert jusqu'à la fin.</p>
-  <button class="stop" type="button">Arrêter</button>
+  <p class="hint">Keep this tab open until the end.</p>
+  <button class="stop" type="button">Stop</button>
  </div>
 </div></section>`;
     const $ = (s) => root.querySelector(s);
@@ -294,18 +294,18 @@ button{font:inherit;cursor:pointer;border-radius:8px}
       e.preventDefault();
       run({ limit: Number($('#limit').value), summary: $('#summary').checked, full: $('#full').checked, onlyNew: $('#onlyNew').checked });
     });
-    $('.stop').addEventListener('click', () => { note('Arrêt en cours...'); abort?.abort(); });
+    $('.stop').addEventListener('click', () => { note('Stopping...'); abort?.abort(); });
     $('.min').addEventListener('click', (e) => {
       const body = $('.card > .body');
       body.hidden = !body.hidden;
       e.target.textContent = body.hidden ? '+' : '−';
       e.target.setAttribute('aria-expanded', String(!body.hidden));
-      e.target.setAttribute('aria-label', body.hidden ? 'Agrandir' : 'Réduire');
+      e.target.setAttribute('aria-label', body.hidden ? 'Expand' : 'Collapse');
     });
     document.documentElement.append(host);
     return {
       note,
-      start() { form.hidden = true; $('#msg').hidden = true; $('#run').hidden = false; $('#bs').hidden = $('#bf').hidden = true; note('Lecture de la liste...'); },
+      start() { form.hidden = true; $('#msg').hidden = true; $('#run').hidden = false; $('#bs').hidden = $('#bf').hidden = true; note('Reading the list...'); },
       progress(tasks) {
         for (const [type, k] of [['summary', 's'], ['full', 'f']]) {
           const mine = tasks.filter((t) => t.type === type);
@@ -319,7 +319,7 @@ button{font:inherit;cursor:pointer;border-radius:8px}
         clearInterval(clock);
         const draw = () => {
           const s = Math.round((Date.now() - begin) / 1000);
-          $('#note').textContent = `eBay prépare ${n} relevé${n > 1 ? 's' : ''}${left ? `, encore ${left} à demander ensuite` : ''}. Attente : ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
+          $('#note').textContent = `eBay is preparing ${n} statement${n > 1 ? 's' : ''}${left ? `, ${left} more to request` : ''}. Waiting: ${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`;
         };
         draw();
         clock = setInterval(draw, 1000);
@@ -327,14 +327,14 @@ button{font:inherit;cursor:pointer;border-radius:8px}
       finish(tasks, halted) {
         note('');
         const count = (s) => tasks.filter((t) => t.status === s).length;
-        const parts = [`${count('done')} téléchargé(s)`];
-        if (count('skipped')) parts.push(`${count('skipped')} déjà présent(s)`);
-        if (count('late')) parts.push(`${count('late')} pas encore prêt(s)`);
-        if (count('failed')) parts.push(`${count('failed')} en échec`);
+        const parts = [`${count('done')} downloaded`];
+        if (count('skipped')) parts.push(`${count('skipped')} already saved`);
+        if (count('late')) parts.push(`${count('late')} not ready yet`);
+        if (count('failed')) parts.push(`${count('failed')} failed`);
         const clean = !halted && !count('late') && !count('failed');
         const msg = $('#msg');
         msg.classList.toggle('ok', clean);
-        msg.textContent = `${halted ? `${halted} ` : clean ? 'Terminé. ' : 'Terminé, avec des manques. '}${tasks.length ? `${parts.join(', ')}. Détail dans Téléchargements/releves-ebay/rapport.txt.` : ''}`;
+        msg.textContent = `${halted ? `${halted} ` : clean ? 'Finished. ' : 'Finished, with some missing. '}${tasks.length ? `${parts.join(', ')}. Details in Downloads/ebay-statements/report.txt.` : ''}`;
         msg.hidden = false;
         $('#run').hidden = true;
         form.hidden = false;

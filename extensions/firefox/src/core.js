@@ -1,15 +1,16 @@
-// Fonctions pures : lecture de la liste, dates, noms de fichiers. Testées dans tests/core.test.js.
+// Pure functions: list parsing, dates, file names. Tested in tests/core.test.js.
 (() => {
+  // French month names as shown by eBay.fr, without accents
   const MONTHS = ['janv', 'fevr', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
-  const ROOT = 'releves-ebay';
+  const ROOT = 'ebay-statements';
   const TYPES = {
-    summary: { folder: 'recapitulatif', suffix: 'recapitulatif' },
-    full: { folder: 'detaille', suffix: 'detaille' }
+    summary: { folder: 'summary', suffix: 'summary' },
+    full: { folder: 'detailed', suffix: 'detailed' }
   };
 
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  // « 01 nov. 2026 - 30 nov. 2026 » ou « Relevé du nov. 2026 » -> « 2026-11 »
+  // eBay.fr text such as "01 nov. 2026 - 30 nov. 2026" -> "2026-11"
   function toMonth(text) {
     const re = /([a-z]{3,})\.?\s+(\d{4})/g;
     let m;
@@ -49,17 +50,17 @@
     return { rows: m.reportDataRows.map(parseRow), next: m.paginationModel?.next?.action?.params || null };
   }
 
-  // Un nom stable par relevé ; deux relevés du même mois reçoivent _2, _3...
+  // One name per statement; extra statements for the same month get _2, _3...
   function assignNames(rows) {
     const seen = {};
     return rows.map((r) => {
-      const base = r.month || 'mois-inconnu';
+      const base = r.month || 'unknown-month';
       seen[base] = (seen[base] || 0) + 1;
       return { ...r, stem: seen[base] > 1 ? `${base}_${seen[base]}` : base };
     });
   }
 
-  const pathFor = (row, type) => `${ROOT}/${TYPES[type].folder}/${row.stem}_releve-ebay_${TYPES[type].suffix}.pdf`;
+  const pathFor = (row, type) => `${ROOT}/${TYPES[type].folder}/${row.stem}_ebay-statement_${TYPES[type].suffix}.pdf`;
 
   const query = (params) => Object.entries(params)
     .filter(([, v]) => v !== undefined && v !== null)

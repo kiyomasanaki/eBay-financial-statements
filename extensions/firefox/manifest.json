@@ -1,16 +1,16 @@
 {
   "manifest_version": 3,
-  "name": "Relevés financiers pour eBay",
-  "short_name": "Relevés pour eBay",
+  "name": "Financial Statements for eBay",
+  "short_name": "eBay Statements",
   "version": "0.1.0",
-  "description": "Télécharge en un clic tous tes relevés financiers eBay en PDF, triés par mois. Extension non officielle.",
+  "description": "Download all your eBay.fr financial statements as PDFs in one click, sorted by month. Unofficial extension.",
   "icons": {
     "16": "icons/16.png",
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
   "action": {
-    "default_title": "Ouvrir mes relevés financiers eBay"
+    "default_title": "Open my eBay financial statements"
   },
   "permissions": [
     "downloads",
@@ -36,7 +36,7 @@
   },
   "browser_specific_settings": {
     "gecko": {
-      "id": "releves-financiers-ebay@kiyomasanaki",
+      "id": "ebay-financial-statements@kiyomasanaki",
       "strict_min_version": "140.0",
       "data_collection_permissions": {
         "required": [

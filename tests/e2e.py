@@ -1,4 +1,4 @@
-"""Test de bout en bout sur une fausse page eBay (aucun contact avec eBay)."""
+"""End-to-end test on a fake eBay page (never contacts eBay). Its data is in French, like eBay.fr."""
 import asyncio, json, pathlib, re, shutil, sys, tempfile
 from urllib.parse import urlparse, parse_qs
 from playwright.async_api import async_playwright
@@ -31,7 +31,7 @@ class Fake:
     async def handle(s, route):
         u = urlparse(route.request.url); q = {k: v[0] for k, v in parse_qs(u.query).items()}
         J = lambda d: route.fulfill(status=200, content_type='application/json', body=json.dumps(d))
-        if u.path == '/mes/transaction-reports': return await route.fulfill(status=200, content_type='text/html', body='<!doctype html><html lang=fr><meta charset=utf-8><title>Test</title><h1>Fausse page de test</h1>')
+        if u.path == '/mes/transaction-reports': return await route.fulfill(status=200, content_type='text/html', body='<!doctype html><html lang=fr><meta charset=utf-8><title>Test</title><h1>Fake test page</h1>')
         if not u.path.startswith('/mes/ajax'): return await route.fulfill(status=404, body='')
         s.log.append(u.path.rsplit('/', 2)[-2] + '/' + u.path.rsplit('/', 1)[-1])
         if u.path.endswith('/request/get'):
@@ -39,7 +39,7 @@ class Fake:
         if u.path.endswith('/get'): return await J(s.page(int(q['offset'])))
         if s.mode == 'auth' and q['reportId'] == 'id-2': return await J({'error': 'auth_required', 'signin_url': 'x'})
         if s.mode == 'blocked' and q['reportId'] == 'id-1': return await route.fulfill(status=403, body='no')
-        if s.mode == 'late' and q['reportId'] == 'id-5' and 'SUMMARY' in q['statementType']: return await route.fulfill(status=200, content_type='text/html', body='<html>oups')
+        if s.mode == 'late' and q['reportId'] == 'id-5' and 'SUMMARY' in q['statementType']: return await route.fulfill(status=200, content_type='text/html', body='<html>oops')
         if q['statementType'] == 'FULL_STATEMENT' and q['reportId'] not in s.ready: return await route.fulfill(status=400, body='')
         await route.fulfill(status=200, content_type='application/pdf', body=f'%PDF-1.4 {q["reportId"]} {q["statementType"]}')
 
@@ -62,7 +62,7 @@ async def session(p, ext, mode, shots=None, twice=False):
         before = len(fake.log)
         await page.locator('#rfe-panel .go').click()
         if shots and n == 0:
-            await page.get_by_text('eBay prépare').wait_for(timeout=120000); await page.screenshot(path=f'{shots}/2.png')
+            await page.get_by_text('eBay is preparing').wait_for(timeout=120000); await page.screenshot(path=f'{shots}/2.png')
         await page.locator('#rfe-panel #msg').wait_for(state='visible', timeout=300000)
         if shots and n == 0: await page.screenshot(path=f'{shots}/3.png')
         out.append((await page.locator('#rfe-panel #msg').inner_text(), len([x for x in fake.log[before:] if x.endswith('download')])))
@@ -77,14 +77,14 @@ async def main():
     (tmp / 'src/config.js').write_text(c)
     async with async_playwright() as p:
         out, files, f, errs, dl = await session(p, tmp, 'ok', sys.argv[1] if len(sys.argv) > 1 else None, True)
-        print(out, len(files), files[:2], files[-2:], 'max en attente', f.max_wait, errs)
+        print(out, len(files), files[:2], files[-2:], 'max waiting', f.max_wait, errs)
         pdf = [x for x in files if x.endswith('.pdf')]
         assert len(pdf) == 122 and f.max_wait <= 5 and out[1][1] == 0 and not errs
         for i, (y, m) in enumerate(f.months):
-            assert (dl / f'releves-ebay/detaille/{y}-{m:02}_releve-ebay_detaille.pdf').read_text() == f'%PDF-1.4 id-{i} FULL_STATEMENT'
-            assert (dl / f'releves-ebay/recapitulatif/{y}-{m:02}_releve-ebay_recapitulatif.pdf').read_text() == f'%PDF-1.4 id-{i} SUMMARY_STATEMENT'
+            assert (dl / f'ebay-statements/detailed/{y}-{m:02}_ebay-statement_detailed.pdf').read_text() == f'%PDF-1.4 id-{i} FULL_STATEMENT'
+            assert (dl / f'ebay-statements/summary/{y}-{m:02}_ebay-statement_summary.pdf').read_text() == f'%PDF-1.4 id-{i} SUMMARY_STATEMENT'
         for mode in ('late', 'auth', 'blocked'):
             out, files, f, errs, dl = await session(p, tmp, mode)
             print(mode, out, len(files), errs)
-            r = (dl / 'releves-ebay/rapport.txt').read_text('utf-8-sig'); print('\n'.join([x for x in r.splitlines() if not x.startswith('OK') and 'NON TRAIT' not in x][:6]))
+            r = (dl / 'ebay-statements/report.txt').read_text('utf-8-sig'); print('\n'.join([x for x in r.splitlines() if not x.startswith('OK') and 'NOT PROCESSED' not in x][:6]))
 asyncio.run(main())
