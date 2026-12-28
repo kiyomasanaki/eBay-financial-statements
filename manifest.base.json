@@ -1,0 +1,15 @@
+{
+  "manifest_version": 3,
+  "name": "Relevés financiers pour eBay",
+  "short_name": "Relevés pour eBay",
+  "version": "0.1.0",
+  "description": "Télécharge en un clic tous tes relevés financiers eBay en PDF, triés par mois. Extension non officielle.",
+  "icons": { "16": "icons/16.png", "48": "icons/48.png", "128": "icons/128.png" },
+  "action": { "default_title": "Ouvrir mes relevés financiers eBay" },
+  "permissions": ["downloads", "storage"],
+  "content_scripts": [{
+    "matches": ["https://www.ebay.fr/mes/transaction-reports*"],
+    "js": ["src/config.js", "src/core.js", "src/content.js"],
+    "run_at": "document_idle"
+  }]
+}

@@ -1,0 +1,33 @@
+dist/
+node_modules/
+__pycache__/
+.venv/
+venv/
+
+# Archives et paquets d'extension
+*.zip
+*.xpi
+*.crx
+web-ext-artifacts/
+
+# Clés et secrets (clé de signature Chrome, identifiants Mozilla)
+*.pem
+.env
+.env.*
+
+# Jamais de données personnelles dans le dépôt
+*.har
+*.pdf
+*-attachment.txt
+releves-ebay/
+rapport.txt
+
+# Système, éditeurs et outils locaux
+.DS_Store
+Thumbs.db
+*:Zone.Identifier
+*.log
+*.swp
+.idea/
+.vscode/
+.serena/
