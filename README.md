@@ -15,7 +15,7 @@ Download all your eBay.fr financial statements as PDFs, in one click.
 
 ## ✨ What it does
 
-- **Side panel**: opens next to the eBay page and lists every statement by year and month, in light or dark like your system.
+- **Side panel**: opens next to the eBay page and lists every statement by year and month, in light or dark. It follows your system, and a button switches it.
 - **Pick exactly what you need**: everything, a period, a year, or single files. Summary and detailed PDFs, sorted by type and named by month.
 - **Older statements included**: it asks eBay for those that are not ready, waits, then downloads them.
 - **Resumes**: it skips statements you already downloaded.

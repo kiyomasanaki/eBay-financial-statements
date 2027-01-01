@@ -1,8 +1,8 @@
 @font-face { font-family: Figtree; src: url(fonts/figtree.woff2) format('woff2'); font-weight: 300 900; }
 
-/* Colours follow the system setting. */
+/* theme.js sets data-theme: the system setting, or the user's choice. */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --sky: linear-gradient(145deg, #bfe5da 0%, #e6eee1 38%, #f9e8d6 68%, #fdcdb6 100%);
   --glass: rgb(255 255 255 / .5); --glass-strong: rgb(255 255 255 / .72); --rim: rgb(255 255 255 / .85);
   --shade: 0 8px 24px rgb(108 84 60 / .1);
@@ -11,16 +11,15 @@
   --coral: #ff7f6c; --coral-lit: #ff9a84; --on-coral: #3b0f07;
   --saved: #0b6450; --wait: #7d4300; --fail: #a82a1a;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --sky: linear-gradient(145deg, #0d2f29 0%, #15231f 38%, #241d1a 68%, #40231b 100%);
-    --glass: rgb(255 255 255 / .065); --glass-strong: rgb(255 255 255 / .12); --rim: rgb(255 255 255 / .11);
-    --shade: 0 8px 24px rgb(0 0 0 / .2);
-    --text: #eef5f1; --muted: #b0beb8; --edge: #84958e; --track: rgb(255 255 255 / .14);
-    --action: #4fcba9; --action-lit: #6bdcbc; --on-action: #06261e;
-    --coral: #ff8d7a; --coral-lit: #ffa794; --on-coral: #3b0f07;
-    --saved: #6bdcbc; --wait: #ffc98a; --fail: #ffa193;
-  }
+:root[data-theme=dark] {
+  color-scheme: dark;
+  --sky: linear-gradient(145deg, #0d2f29 0%, #15231f 38%, #241d1a 68%, #40231b 100%);
+  --glass: rgb(255 255 255 / .065); --glass-strong: rgb(255 255 255 / .12); --rim: rgb(255 255 255 / .11);
+  --shade: 0 8px 24px rgb(0 0 0 / .2);
+  --text: #eef5f1; --muted: #b0beb8; --edge: #84958e; --track: rgb(255 255 255 / .14);
+  --action: #4fcba9; --action-lit: #6bdcbc; --on-action: #06261e;
+  --coral: #ff8d7a; --coral-lit: #ffa794; --on-coral: #3b0f07;
+  --saved: #6bdcbc; --wait: #ffc98a; --fail: #ffa193;
 }
 
 * { box-sizing: border-box; }
@@ -34,15 +33,19 @@ svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; 
 :focus-visible { outline: 2px solid var(--action); outline-offset: 2px; }
 .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 18px 16px 10px 20px; }
-h1 { margin: 0; font-size: 21px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
+header { display: flex; align-items: center; gap: 8px; padding: 18px 16px 10px 20px; }
+h1 { flex: 1; margin: 0; font-size: 21px; font-weight: 600; line-height: 1.2; letter-spacing: -.01em; }
 main { flex: 1; min-height: 0; overflow-y: auto; padding: 6px 16px 20px; }
 
 .card { border: 1px solid var(--rim); border-radius: 22px; background: var(--glass); box-shadow: var(--shade); }
-#refresh { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--rim); border-radius: 50%; background: var(--glass-strong); }
-#refresh svg { width: 19px; height: 19px; }
-#refresh:hover:not(:disabled) { color: var(--action); }
-#refresh:disabled { opacity: .5; cursor: default; }
+.round { flex: none; display: grid; place-items: center; width: 38px; height: 38px; padding: 0; border: 1px solid var(--rim); border-radius: 50%; background: var(--glass-strong); }
+.round svg { width: 19px; height: 19px; }
+.round:hover:not(:disabled) { color: var(--action); }
+.round:disabled { opacity: .5; cursor: default; }
+:root[data-theme=dark] .moon, :root[data-theme=light] .sun { display: none; }
+
+/* The circle is drawn by theme.js: no default cross-fade. */
+::view-transition-old(root), ::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
 
 .pill { margin-top: 12px; padding: 8px 18px; border: 0; border-radius: 99px; background: var(--action); color: var(--on-action); font-weight: 600; }
 .pill:hover { background: var(--action-lit); }

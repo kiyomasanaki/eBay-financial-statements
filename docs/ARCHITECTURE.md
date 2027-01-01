@@ -12,7 +12,7 @@ JavaScript with no dependency and no compile step, Manifest V3, one code base fo
 | [`src/core.js`](../src/core.js) | Pure functions: eBay response parsing, list checks, selection, months, file names |
 | [`src/content.js`](../src/content.js) | Engine running in the eBay page: requests, main flow, report. Adds nothing to the page |
 | [`src/background.js`](../src/background.js) | Icon click, saving files to disk, protection of the working tab |
-| [`src/panel/`](../src/panel) | Side panel: HTML, CSS, script and font |
+| [`src/panel/`](../src/panel) | Side panel: HTML, CSS, scripts and font. `theme.js` picks light or dark |
 | [`manifest.base.json`](../manifest.base.json) | Shared manifest, and version number |
 | [`scripts/build.py`](../scripts/build.py) | Adds browser-specific keys, creates `dist/` and the archives |
 | [`tests/core.test.js`](../tests/core.test.js) | Unit tests for `core.js` |
@@ -132,6 +132,7 @@ In `src/config.js`. Values are slow on purpose, to go easy on eBay.
 - A file with the same name is overwritten.
 - Chrome uses a `data:` URL, Firefox a `blob:` URL (reasons in `toUrl()`).
 - `storage.local` holds a single key, `done`: a list of `<statement id>|summary` or `|full`.
+- The panel's `localStorage` holds `theme`, only when the user picked the theme the system does not use.
 - Permissions: `downloads`, `storage`, `sidePanel` (Chrome), and access to `https://www.ebay.fr/*` to find the statements tab. The script only runs on `https://www.ebay.fr/mes/transaction-reports*`.
 
 ## Tests

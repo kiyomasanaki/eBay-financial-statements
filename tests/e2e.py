@@ -231,6 +231,28 @@ async def discarding(p, ext):
             await until(working); await b.ebay.reload(); await b.panel.get_by_text('Interrupted.').wait_for()
             assert await b.discardable() is original                                                       # reload
 
+async def theme(p, ext):
+    async with browser(p, ext, scheme='light') as b:
+        await listed(b.panel); await b.panel.bring_to_front()
+        now = lambda: b.panel.evaluate('document.documentElement.dataset.theme')
+        circle = """() => new Promise((ok, ko) => {
+            document.querySelector('#theme').click(); const sizes = [], t0 = performance.now();
+            const look = () => {
+                const a = document.getAnimations().find(a => a.effect.pseudoElement === '::view-transition-new(root)' && a.effect.getKeyframes()[0]?.clipPath);
+                if (a) sizes.push(parseFloat(getComputedStyle(document.documentElement, '::view-transition-new(root)').clipPath.slice(7)));
+                if (sizes.length && !a) return ok({ sizes, far: Math.hypot(innerWidth, innerHeight) });
+                performance.now() - t0 > 5000 ? ko(new Error(sizes.length ? 'the circle never ends' : 'no circle')) : requestAnimationFrame(look); };
+            look(); })"""
+        assert await now() == 'light'
+        for want in ('dark', 'light', 'dark'):
+            r = await b.panel.evaluate(circle); s = r['sizes']
+            assert await now() == want and len(s) > 5 and s == sorted(s) and s[0] < 60 and s[-1] > r['far'] * .6, r
+        await b.panel.reload(); await listed(b.panel); assert await now() == 'dark'          # the choice is kept
+        await b.panel.emulate_media(color_scheme='light', reduced_motion='reduce')
+        await b.panel.locator('#theme').click(); assert await now() == 'light'               # no animation, still switches
+        async def dark(): return await now() == 'dark'
+        await b.panel.emulate_media(color_scheme='dark'); await until(dark)                  # follows the system again
+
 async def pictures(p, ext, folder):
     for scheme in ('dark', 'light'):
         async with browser(p, ext, 'hold', scheme) as b:
@@ -250,7 +272,7 @@ async def main():
     for k, v in dict(pauseMs=5, pollMs=150, prepareTimeoutMs=3000, retryMs=10, busyMs=50).items(): c = re.sub(rf'{k}: [^,]+,', f'{k}: {v},', c)
     (tmp / 'src/config.js').write_text(c)
     async with async_playwright() as p:
-        for test in (full_run, selection, failures, bad_lists, two_tabs, interruptions, discarding):
+        for test in (full_run, selection, failures, bad_lists, two_tabs, interruptions, discarding, theme):
             await test(p, tmp); print('OK', test.__name__, flush=True)
         if len(sys.argv) > 1: await pictures(p, tmp, sys.argv[1]); print('OK pictures')
 if __name__ == "__main__": asyncio.run(main())

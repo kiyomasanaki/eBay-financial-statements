@@ -4,12 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width">
 <title>Financial Statements for eBay</title>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="panel.css">
 </head>
 <body>
 <header>
-  <h1>Financial statements</h1>
-  <button id="refresh" type="button" aria-label="Refresh the list" title="Refresh the list">
+  <h1>eBay statements</h1>
+  <button id="theme" class="round" type="button">
+    <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M19.5 14.2A8 8 0 0 1 9.8 4.5a8 8 0 1 0 9.7 9.7Z"/></svg>
+    <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 3v1.5M12 19.5V21M3 12h1.5M19.5 12H21M5.6 5.6l1.1 1.1M17.3 17.3l1.1 1.1M5.6 18.4l1.1-1.1M17.3 6.7l1.1-1.1"/></svg>
+  </button>
+  <button id="refresh" class="round" type="button" aria-label="Refresh the list" title="Refresh the list">
     <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.1-5M19 4v4h-4"/></svg>
   </button>
 </header>
