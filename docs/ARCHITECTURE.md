@@ -51,7 +51,7 @@ The state lives in the page. Closing the panel stops nothing, and a new panel re
 
 ## Download flow
 
-1. `list()` reads every page of the list. `addPage()` and `listAll()` give either the complete list or an error, never a shortened list. A statement without an identifier stays in the list, marked "Not offered", with a message.
+1. `list()` reads every page of the list. `addPage()` and `listAll()` give either the complete list or an error, never a shortened list. The next position is the current one plus the rows received: the `offset` eBay announces before the last page is the total, and following it skips statements. A statement without an identifier stays in the list, marked "Not offered", with a message.
 2. The panel ticks statements with `selection()`, then the user adjusts.
 3. `start()` takes the lock, then `run()` creates one task per selected file. A list older than 5 minutes is read again first.
 4. Statements that are ready are downloaded one by one.

@@ -26,7 +26,9 @@ class Fake:
             rows.append([txt('documentName', f'Relevé du {t}'), txt('dateRange', f'01 {t} - 28 {t}'), {'headerId': 'options', 'dataItems': [{'contextMenu': {'menuOptions': [
                 o('DOWNLOAD_SUMMARY_STATEMENT', 'DOWNLOAD_SUMMARY_STATEMENT', 'SUMMARY_STATEMENT'),
                 o('DOWNLOAD_FULL_STATEMENT', ('DOWNLOAD' if rid in s.ready else 'REQUEST') + '_FULL_STATEMENT', 'FULL_STATEMENT')]}}]}])
-        pag = {'next': {'action': {'params': {'limit': '30', 'offset': str(off + 30), 'q': 'statement'}}}} if off + 30 < 61 else {}
+        if not rows: return {'modules': {'notification': {}}}        # past the end, eBay sends no list at all
+        # Like the real eBay: the page before the last announces the total (61), not the real next offset (60)
+        pag = {'next': {'action': {'params': {'limit': '30', 'offset': str(off + 30 if off + 60 < 61 else 61), 'q': 'statement'}}}} if off + 30 < 61 else {}
         if s.mode == 'unreadable' and off == 30: return {'modules': {'banner': {'text': 'private'}}}
         if s.mode == 'repeat' and off == 30: rows = s.first
         if s.mode == 'no-id' and off == 60: rows[-1][2] = {'headerId': 'options'}

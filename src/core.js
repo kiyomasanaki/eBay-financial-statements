@@ -62,9 +62,9 @@
       if (all.size && [...all.values()].every((r) => r.noId)) throw new Error('No statement has an identifier: eBay may have changed its page');
       return null;
     }
-    const next = Number(page.next.offset ?? NaN);
-    if (all.size === before || !Number.isFinite(next)) throw new Error('The statement list is incomplete: eBay announced another page but it could not be followed');
-    return next;
+    if (all.size === before) throw new Error('The statement list is incomplete: eBay announced another page but it could not be followed');
+    // Never follow the offset eBay announces: before the last page it gives the total (67), not the next position (60).
+    return offset + page.rows.length;
   }
 
   // Field names only, never their values: safe to share.

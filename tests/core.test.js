@@ -23,17 +23,28 @@ const page = (rows, next = null) => ({ rows, next });
 
 test('list pages: next offset, then end', () => {
   const all = new Map();
-  assert.equal(c.addPage(all, page([row('a', '2025-02')], { offset: '30' }), 0), 30);
-  assert.equal(c.addPage(all, page([row('b', '2025-01')]), 30), null);
+  assert.equal(c.addPage(all, page([row('a', '2025-02')], { offset: '1' }), 0), 1);
+  assert.equal(c.addPage(all, page([row('b', '2025-01')]), 1), null);
   assert.deepEqual([...all.keys()], ['a', 'b']);
-  assert.equal(all.get('b').offset, 30);
+  assert.equal(all.get('b').offset, 1);
 });
 test('an announced next page without new statements is an error, not an end', () => {
   const all = new Map();
   c.addPage(all, page([row('a', '2025-02')], { offset: 30 }), 0);
   assert.throws(() => c.addPage(all, page([row('a', '2025-02')], { offset: 60 }), 30), /incomplete/);
   assert.throws(() => c.addPage(all, page([], { offset: 60 }), 30), /incomplete/);
-  assert.throws(() => c.addPage(new Map(), page([row('a', '2025-02')], {}), 0), /incomplete/);
+});
+test('eBay announces the total as last offset: no statement is skipped', () => {
+  // Seen on a real account with 67 statements: the page at 30 announces 67, but the last 7 are at 60.
+  const rows = Array.from({ length: 67 }, (_, i) => row(`id-${i}`, '2025-01'));
+  const all = new Map(), asked = [];
+  for (let o = 0; o !== null;) {
+    asked.push(o);
+    assert.ok(o < 67, `page at ${o} has no statement list`);
+    o = c.addPage(all, page(rows.slice(o, o + 30), { 0: { offset: '30' }, 30: { offset: '67' } }[o]), o);
+  }
+  assert.deepEqual(asked, [0, 30, 60]);
+  assert.equal(all.size, 67);
 });
 test('a statement without an identifier stays in the list, not downloadable', () => {
   const all = new Map();
