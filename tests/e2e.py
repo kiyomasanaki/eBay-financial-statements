@@ -92,9 +92,9 @@ async def until(check, seconds=30):
         if await check(): return
         await asyncio.sleep(.05)
     raise AssertionError('timeout: condition never became true')
-async def only(p, n):
-    """Last n statements through the period shortcut."""
-    await p.locator(f'#period input[value="{n}"]').check()
+async def only(p, period):
+    """Period shortcut: month (last full month), year or all."""
+    await p.locator(f'#period input[value="{period}"]').check()
 
 @contextlib.asynccontextmanager
 async def browser(p, ext, mode='ok', scheme='dark'):
@@ -137,15 +137,16 @@ async def full_run(p, ext):
 
 async def selection(p, ext):
     async with browser(p, ext) as b:
-        await listed(b.panel); await only(b.panel, 2)
-        assert [await b.panel.locator(f'#n-{x}').inner_text() for x in ('saved', 'picked', 'left')] == ['0', '4', '118']
-        await b.panel.locator('#all-full').uncheck(); await b.panel.get_by_label('October 2026, summary').uncheck()
+        await listed(b.panel); await only(b.panel, 'month')
+        assert [await b.panel.locator(f'#n-{x}').inner_text() for x in ('saved', 'picked', 'left')] == ['0', '2', '120']
+        assert (await b.panel.locator('#period').inner_text()).split() == ['Period', 'November', 'One', 'year', 'All'] and await b.panel.get_by_role('radio', name='November 2026').is_checked()
+        await b.panel.locator('#all-full').uncheck(); await b.panel.get_by_label('October 2026, summary').check(); await b.panel.get_by_label('October 2026, summary').uncheck()
         await b.panel.get_by_label('September 2026, detailed').check()
         assert await b.panel.locator('#go').inner_text() == 'Download 2 statements'
         await go(b.panel); await finished(b.panel)
         assert b.pdf() == ['ebay-statements/detailed/2026-09_ebay-statement_detailed.pdf', 'ebay-statements/summary/2026-11_ebay-statement_summary.pdf'], b.pdf()
         assert 'No missing month' in b.report()                          # gaps come from the whole list, not the selection
-        await only(b.panel, 12); assert not await b.panel.get_by_label('March 2026, detailed').is_checked()  # column choice kept
+        await only(b.panel, 'year'); assert not await b.panel.get_by_label('March 2026, detailed').is_checked()  # column choice kept
 
 async def failures(p, ext):
     async with browser(p, ext, 'late') as b:
@@ -176,7 +177,7 @@ async def two_tabs(p, ext):
     async with browser(p, ext) as b:
         ebay2, panel2 = await b.second_window()
         await listed(b.panel); await listed(panel2)
-        await only(b.panel, 12); await panel2.locator('#all-summary').uncheck()
+        await only(b.panel, 'year'); await panel2.locator('#all-summary').uncheck()
         await asyncio.gather(b.panel.evaluate('document.querySelector("#go").click()'), panel2.evaluate('document.querySelector("#go").click()'))
         async def one_busy(): return 'Already running in another tab' in (await b.panel.evaluate(TEXT), await panel2.evaluate(TEXT))[0] + await panel2.evaluate(TEXT)
         await until(one_busy)
@@ -216,17 +217,17 @@ async def interruptions(p, ext):
 async def discarding(p, ext):
     for original in (True, False):
         async with browser(p, ext) as b:
-            await listed(b.panel); await b.discardable(original); await only(b.panel, 2)
+            await listed(b.panel); await b.discardable(original); await only(b.panel, 'month')
             await go(b.panel); await finished(b.panel); assert await b.discardable() is original      # normal end
-            await only(b.panel, 0); await go(b.panel)
+            await only(b.panel, 'all'); await go(b.panel)
             async def some(): return len(await b.done()) >= 7
             await until(some); assert await b.discardable() is False
             await b.panel.locator('#stop').click(); text = await finished(b.panel)
             assert text.startswith('Stopped.') and await b.discardable() is original and await b.job() == 0  # Stop
             b.fake.mode = 'blocked'; b.fake.ready.add('id-1')
-            await b.panel.locator('#skip').uncheck(); await only(b.panel, 2); await go(b.panel)
+            await b.panel.locator('#skip').uncheck(); await only(b.panel, 'year'); await go(b.panel)
             assert 'refused' in await finished(b.panel) and await b.discardable() is original            # error
-            b.fake.mode = 'ok'; await only(b.panel, 0); await go(b.panel); await b.panel.locator('#stop').wait_for()
+            b.fake.mode = 'ok'; await only(b.panel, 'all'); await go(b.panel); await b.panel.locator('#stop').wait_for()
             async def working(): return await b.job() == 1 and await b.discardable() is False
             await until(working); await b.ebay.reload(); await b.panel.get_by_text('Interrupted.').wait_for()
             assert await b.discardable() is original                                                       # reload
@@ -262,7 +263,7 @@ async def pictures(p, ext, folder):
             boxes = [await b.panel.locator(f'#all-{t}').locator('..').bounding_box() for t in ('summary', 'full')]
             assert boxes[0]['x'] + boxes[0]['width'] <= boxes[1]['x'] and boxes[1]['x'] + boxes[1]['width'] <= 280, boxes
             await b.panel.set_viewport_size({'width': 360, 'height': 720})
-            await only(b.panel, 12); await go(b.panel); await b.panel.get_by_text('eBay is preparing').wait_for(); await shot('3-running')
+            await only(b.panel, 'year'); await go(b.panel); await b.panel.get_by_text('eBay is preparing').wait_for(); await shot('3-running')
             await b.ebay.reload(); await b.panel.get_by_text('Interrupted.').wait_for(); await b.panel.locator('#go').wait_for()
             await asyncio.sleep(1.2); assert await b.panel.locator('.state.pop').count() == 0; await shot('4-interrupted')
 

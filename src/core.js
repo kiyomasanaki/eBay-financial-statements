@@ -87,10 +87,28 @@
     return [...years].map(([year, list]) => ({ year, rows: list })).sort((a, b) => b.year.localeCompare(a.year));
   }
 
-  // What the shortcuts (period, types, skip) tick in the list.
+  const monthKey = (year, index) => { const d = new Date(Date.UTC(year, index, 1)); return d.toISOString().slice(0, 7); };
+
+  // Latest month of the list that is over: the current month may still change.
+  function lastFullMonth(rows, now = new Date()) {
+    const current = monthKey(now.getFullYear(), now.getMonth());
+    return rows.map((r) => r.month).filter((m) => m && m < current).sort().pop() || null;
+  }
+
+  // 'month' is the last full month, 'year' the 12 months ending with it, anything else the whole list.
+  function inPeriod(rows, period, now) {
+    if (period !== 'month' && period !== 'year') return rows;
+    const to = lastFullMonth(rows, now);
+    if (!to) return [];
+    const [y, m] = to.split('-').map(Number);
+    const from = period === 'month' ? to : monthKey(y, m - 12);
+    return rows.filter((r) => r.month && r.month >= from && r.month <= to);
+  }
+
+  // What the shortcuts (types, skip) tick among the given statements.
   function selection(rows, done, opts) {
     const keys = new Set();
-    for (const r of opts.limit ? rows.slice(0, opts.limit) : rows) {
+    for (const r of rows) {
       for (const type of ['summary', 'full']) {
         if (opts[type] && r[type].state !== 'absent' && !(opts.onlyNew && done.has(key(r.id, type)))) keys.add(key(r.id, type));
       }
@@ -131,7 +149,7 @@
 
   const isPdf = (bytes) => bytes.length > 4 && String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-';
 
-  const api = { ROOT, toMonth, parseRow, parsePage, addPage, diagnose, key, byYear, selection, missingMonths, assignNames, pathFor, query, isPdf };
+  const api = { ROOT, toMonth, parseRow, parsePage, addPage, diagnose, key, byYear, lastFullMonth, inPeriod, selection, missingMonths, assignNames, pathFor, query, isPdf };
   globalThis.RFE_CORE = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

@@ -72,10 +72,22 @@ test('years, newest first, unknown months last', () => {
 });
 test('default selection: period, types, already saved, not offered', () => {
   const rows = [row('a', '2025-03'), row('b', '2025-02', 'absent'), row('c', '2025-01')];
-  const all = { limit: 0, summary: true, full: true, onlyNew: true };
+  const all = { summary: true, full: true, onlyNew: true };
   assert.deepEqual([...c.selection(rows, new Set(['a|summary']), all)], ['a|full', 'b|full', 'c|summary', 'c|full']);
   assert.equal(c.selection(rows, new Set(['a|summary']), { ...all, onlyNew: false }).size, 5);
-  assert.deepEqual([...c.selection(rows, new Set(), { ...all, limit: 1, full: false })], ['a|summary']);
+  assert.deepEqual([...c.selection(rows.slice(0, 1), new Set(), { ...all, full: false })], ['a|summary']);
+});
+test('periods: last full month, one year, all', () => {
+  const now = new Date(2026, 1, 10); // February 2026 is not over
+  const months = ['2026-02', '2026-01', '2026-01', '2025-12', '2025-02', '2025-01', null];
+  const rows = months.map((m, i) => row(`id-${i}`, m));
+  const ids = (p) => c.inPeriod(rows, p, now).map((r) => r.id);
+  assert.equal(c.lastFullMonth(rows, now), '2026-01');
+  assert.deepEqual(ids('month'), ['id-1', 'id-2']);               // both statements of that month
+  assert.deepEqual(ids('year'), ['id-1', 'id-2', 'id-3', 'id-4']); // February 2025 to January 2026
+  assert.equal(ids('all').length, 7);
+  assert.equal(c.lastFullMonth(rows.slice(0, 1), now), null);
+  assert.deepEqual(c.inPeriod(rows.slice(0, 1), 'month', now), []);
 });
 test('missing months across years', () => {
   assert.deepEqual(c.missingMonths(['2025-02', '2024-11', null, '2025-02']), ['2024-12', '2025-01']);

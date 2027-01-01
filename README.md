@@ -53,7 +53,7 @@ Firefox removes the extension on restart because it is not signed by Mozilla.
 ## 🚀 Use
 
 1. Click the extension icon. The side panel opens and shows your eBay statements page. Sign in if eBay asks.
-2. Tick the statements you want. The period, the **Summary** and **Detailed** columns and the year boxes tick several at once.
+2. Tick the statements you want. The period (last full month, one year, all), the **Summary** and **Detailed** columns and the year boxes tick several at once.
 3. Click **Download**, and keep the eBay tab open until the end. You can close the panel.
 
 One download runs at a time. If the eBay tab is closed or reloaded, the panel says **Interrupted**: reopen the page to continue with what is left.

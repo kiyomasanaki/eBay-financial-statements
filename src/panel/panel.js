@@ -30,7 +30,7 @@
 
   const running = () => connected && state?.phase === 'running';
   const send = (msg) => port?.postMessage(msg);
-  const options = () => ({ limit: Number(document.querySelector('#period :checked').value), ...types, onlyNew: $('skip').checked });
+  const options = () => ({ ...types, onlyNew: $('skip').checked });
 
   // ---------- Connection to the eBay tab ----------
   async function findTab() {
@@ -87,9 +87,9 @@
   }
 
   // ---------- Selection ----------
-  const inPeriod = () => { const n = options().limit; return n ? state.rows.slice(0, n) : state.rows; };
+  const inPeriod = () => core.inPeriod(state.rows, document.querySelector('#period :checked').value);
   const available = (type, rows = state.rows) => rows.filter((r) => r[type].state !== 'absent').map((r) => core.key(r.id, type));
-  const pick = () => { picked = core.selection(state.rows, done, options()); };
+  const pick = () => { picked = core.selection(inPeriod(), done, options()); };
 
   // Ticks or clears a group, leaving out what the skip option excludes.
   function toggle(keys, on) {
@@ -102,16 +102,28 @@
 
   function toggleColumn(type, on) {
     types[type] = on;
-    if (on) for (const k of core.selection(state.rows, done, { ...options(), summary: false, full: false, [type]: true })) picked.add(k);
+    if (on) for (const k of core.selection(inPeriod(), done, { ...options(), summary: false, full: false, [type]: true })) picked.add(k);
     else for (const k of available(type)) picked.delete(k);
     render();
   }
 
   // ---------- List ----------
+  // The first period button carries the name of the last full month.
+  function namePeriod() {
+    const last = core.lastFullMonth(state.rows);
+    const input = $('last-month');
+    input.parentElement.hidden = !last;
+    if (!last) { if (input.checked) document.querySelector('#period [value=all]').checked = true; return; }
+    const name = MONTHS[Number(last.slice(5)) - 1];
+    input.nextElementSibling.textContent = name;
+    input.setAttribute('aria-label', `${name} ${last.slice(0, 4)}`);
+  }
+
   function build() {
     const table = document.querySelector('table');
     table.querySelectorAll('tbody').forEach((b) => b.remove());
     cells = new Map();
+    namePeriod();
     years = core.byYear(state.rows).map(({ year, rows }, i) => {
       const name = year || 'Unknown date';
       const months = el('tbody', { className: 'months', id: `year-${i}`, hidden: i > 0 });
