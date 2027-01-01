@@ -23,8 +23,8 @@ Download all your eBay.fr financial statements as PDFs, in one click.
 
 ```
 Downloads/ebay-statements/
-├── summary/2026-11_ebay-statement_summary.pdf
-├── detailed/2026-11_ebay-statement_detailed.pdf
+├── summary/2026-11_ebay-statement_summary_<id>.pdf
+├── detailed/2026-11_ebay-statement_detailed_<id>.pdf
 └── report.txt
 ```
 
@@ -65,8 +65,8 @@ One download runs at a time. If the eBay tab is closed or reloaded, the panel sa
 ## ⚠️ Limits
 
 - eBay.fr only. The extension relies on internal eBay addresses, which can change without notice.
-- One eBay account per folder: statements from a second account replace those of the first for the same months.
-- If eBay adds a second statement for a month you already downloaded, it may replace the first one.
+- Statements of several eBay accounts go to the same folders. They never replace each other: each name ends with the eBay identifier of the statement.
+- Downloading a statement again keeps the first PDF and adds `(1)` to the new one. `report.txt` only covers the last run.
 
 ## 🛠️ Develop
 

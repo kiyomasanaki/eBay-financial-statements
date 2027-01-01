@@ -8,7 +8,7 @@ FR = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.
 class Fake:
     def __init__(s, mode='ok'):
         s.mode, s.ready, s.asked, s.max_wait, s.log = mode, set(), {}, 0, []
-        s.months = []
+        s.months, s.account = [], 'id-'
         y, m = 2026, 11
         for i in range(61):
             s.months.append((y, m)); m -= 1
@@ -20,7 +20,7 @@ class Fake:
             if s.asked[k] <= 0 and not (s.mode == 'late' and k == 'id-7'): s.ready.add(k); del s.asked[k]
         rows = []
         for i, (y, m) in list(enumerate(s.months))[off:off + 30]:
-            rid, t = f'id-{i}', f'{FR[m-1]} {y}'
+            rid, t = f'{s.account}{i}', f'{FR[m-1]} {y}'
             def o(f, a, st): return {'disabled': rid in s.asked and f != 'DOWNLOAD_SUMMARY_STATEMENT', 'fieldId': f, 'paramValue': f, 'action': {'name': a, 'params': {'filename': f'{t} relevé.pdf', 'q': 'statement', 'reportId': rid, 'statementType': st}}}
             txt = lambda h, v: {'headerId': h, 'label': {'textSpans': [{'text': v}]}}
             rows.append([txt('documentName', f'Relevé du {t}'), txt('dateRange', f'01 {t} - 28 {t}'), {'headerId': 'options', 'dataItems': [{'contextMenu': {'menuOptions': [
@@ -124,15 +124,16 @@ async def full_run(p, ext):
         text = await finished(b.panel); assert text.startswith('Finished. 122 saved'), text
         assert len(b.pdf()) == 122 and len(b.downloads()) == 122 and 1 <= b.fake.max_wait <= 5
         for i, (y, m) in enumerate(b.fake.months):
-            assert (b.dl / f'ebay-statements/detailed/{y}-{m:02}_ebay-statement_detailed.pdf').read_text() == f'%PDF-1.4 id-{i} FULL_STATEMENT'
-            assert (b.dl / f'ebay-statements/summary/{y}-{m:02}_ebay-statement_summary.pdf').read_text() == f'%PDF-1.4 id-{i} SUMMARY_STATEMENT'
+            assert (b.dl / f'ebay-statements/detailed/{y}-{m:02}_ebay-statement_detailed_id-{i}.pdf').read_text() == f'%PDF-1.4 id-{i} FULL_STATEMENT'
+            assert (b.dl / f'ebay-statements/summary/{y}-{m:02}_ebay-statement_summary_id-{i}.pdf').read_text() == f'%PDF-1.4 id-{i} SUMMARY_STATEMENT'
         assert await b.panel.locator('#go').is_disabled()                # nothing left to download
         assert await b.panel.locator('#overview').inner_text() == '100%\nSaved\n122\nNew, selected\n0\nNew, left out\n0'
         await b.panel.locator('#refresh').click(); await b.panel.locator('#content').wait_for(state='hidden'); await b.panel.locator('#content').wait_for()
         assert await b.panel.locator('#go').is_disabled()                # still nothing after reading the list again
         await b.panel.get_by_label('November 2026, summary').check()     # a saved statement can be taken again
         await go(b.panel); assert (await finished(b.panel)).startswith('Finished. 1 saved')
-        assert len(b.downloads()) == 123
+        assert len(b.downloads()) == 123 and len(b.pdf()) == 123         # the first PDF is kept next to the new one
+        assert {'ebay-statements/summary/2026-11_ebay-statement_summary_id-0.pdf', 'ebay-statements/summary/2026-11_ebay-statement_summary_id-0 (1).pdf'} <= set(b.pdf())
         assert await b.ebay.evaluate(HTML_COUNT) == before               # the eBay page is untouched
 
 async def selection(p, ext):
@@ -144,9 +145,22 @@ async def selection(p, ext):
         await b.panel.get_by_label('September 2026, detailed').check()
         assert await b.panel.locator('#go').inner_text() == 'Download 2 statements'
         await go(b.panel); await finished(b.panel)
-        assert b.pdf() == ['ebay-statements/detailed/2026-09_ebay-statement_detailed.pdf', 'ebay-statements/summary/2026-11_ebay-statement_summary.pdf'], b.pdf()
+        assert b.pdf() == ['ebay-statements/detailed/2026-09_ebay-statement_detailed_id-2.pdf', 'ebay-statements/summary/2026-11_ebay-statement_summary_id-0.pdf'], b.pdf()
         assert 'No missing month' in b.report()                          # gaps come from the whole list, not the selection
         await only(b.panel, 'year'); assert not await b.panel.get_by_label('March 2026, detailed').is_checked()  # column choice kept
+
+async def two_accounts(p, ext):
+    async with browser(p, ext) as b:
+        await listed(b.panel); await only(b.panel, 'month'); await go(b.panel); await finished(b.panel)
+        b.fake.account = 'other-'; b.fake.ready.add('other-0')           # same months, other account
+        await b.panel.locator('#refresh').click(); await b.panel.locator('#content').wait_for(state='hidden'); await listed(b.panel)
+        assert await b.panel.locator('#n-saved').inner_text() == '0'
+        await go(b.panel); await finished(b.panel)
+        for account in ('id-0', 'other-0'):
+            for folder, kind in (('summary', 'SUMMARY'), ('detailed', 'FULL')):
+                f = b.dl / f'ebay-statements/{folder}/2026-11_ebay-statement_{folder}_{account}.pdf'
+                assert f.read_text() == f'%PDF-1.4 {account} {kind}_STATEMENT'
+        assert len(b.pdf()) == 4, b.pdf()
 
 async def failures(p, ext):
     async with browser(p, ext, 'late') as b:
@@ -273,7 +287,7 @@ async def main():
     for k, v in dict(pauseMs=5, pollMs=150, prepareTimeoutMs=3000, retryMs=10, busyMs=50).items(): c = re.sub(rf'{k}: [^,]+,', f'{k}: {v},', c)
     (tmp / 'src/config.js').write_text(c)
     async with async_playwright() as p:
-        for test in (full_run, selection, failures, bad_lists, two_tabs, interruptions, discarding, theme):
+        for test in (full_run, selection, two_accounts, failures, bad_lists, two_tabs, interruptions, discarding, theme):
             await test(p, tmp); print('OK', test.__name__, flush=True)
         if len(sys.argv) > 1: await pictures(p, tmp, sys.argv[1]); print('OK pictures')
 if __name__ == "__main__": asyncio.run(main())

@@ -129,7 +129,7 @@ In `src/config.js`. Values are slow on purpose, to go easy on eBay.
 
 - `content.js` sends `{ type: 'save', path, b64, mime }` to `background.js`, which answers `{ ok: true }` or `{ ok: false, error }`.
 - `SAFE_PATH` restricts writes to `ebay-statements/`. Any new folder or file type must be added there.
-- A file with the same name is overwritten.
+- PDF names end with the statement identifier (`pathFor()`), so two accounts or two statements of one month never share a name. A PDF is never overwritten (`uniquify`). `report.txt` is.
 - Chrome uses a `data:` URL, Firefox a `blob:` URL (reasons in `toUrl()`).
 - `storage.local` holds a single key, `done`: a list of `<statement id>|summary` or `|full`.
 - The panel's `localStorage` holds `theme`, only when the user picked the theme the system does not use.
@@ -151,11 +151,6 @@ python3 tests/e2e.py [screenshot_folder]
 It simulates 61 months of statements, with shortened delays, and blocks all real network access. It covers full and partial downloads, eBay errors, unreadable or incomplete lists, two tabs starting together, lost tabs, and `autoDiscardable`. With a folder, it also takes screenshots in both themes.
 
 Playwright cannot click the extension icon, so the panel is opened as a tab. Check the icon click, and Firefox, by hand.
-
-## Known issues
-
-- **Two statements for the same month**: the `_2` suffix depends on the order of the eBay list. If a statement later appears before another one for the same month, it takes its name and overwrites its file. The older one, marked as already downloaded, is not downloaded again.
-- **Several eBay accounts**: file names do not include the account. Statements from a second account overwrite those of the first for the same months.
 
 ## Release
 

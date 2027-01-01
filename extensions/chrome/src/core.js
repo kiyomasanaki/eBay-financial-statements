@@ -131,7 +131,7 @@
     return gaps;
   }
 
-  // One name per statement; extra statements for the same month get _2, _3...
+  // Name shown to the user; extra statements for the same month get _2, _3...
   function assignNames(rows) {
     const seen = {};
     return rows.map((r) => {
@@ -141,7 +141,11 @@
     });
   }
 
-  const pathFor = (row, type) => `${ROOT}/${TYPES[type].folder}/${row.stem}_ebay-statement_${TYPES[type].suffix}.pdf`;
+  // The identifier keeps apart two accounts, or two statements of the same month.
+  const pathFor = (row, type) => {
+    const id = String(row.id).replace(/[^\w-]/g, '-').slice(-40);
+    return `${ROOT}/${TYPES[type].folder}/${row.month || 'unknown-month'}_ebay-statement_${TYPES[type].suffix}_${id}.pdf`;
+  };
 
   const query = (params) => Object.entries(params)
     .filter(([, v]) => v !== undefined && v !== null)

@@ -76,7 +76,9 @@ async function save({ path, b64, mime }) {
   if (!SAFE_PATH.test(path)) throw new Error('Path rejected');
   const url = toUrl(b64, mime);
   try {
-    const id = await api.downloads.download({ url, filename: path, conflictAction: 'overwrite', saveAs: false });
+    // A PDF is never replaced: the browser adds (1) to the new name. Only the report is.
+    const conflictAction = path.endsWith('.pdf') ? 'uniquify' : 'overwrite';
+    const id = await api.downloads.download({ url, filename: path, conflictAction, saveAs: false });
     for (;;) {
       const [item] = await api.downloads.search({ id });
       if (!item) throw new Error('Download not found');

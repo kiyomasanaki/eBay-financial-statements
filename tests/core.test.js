@@ -9,9 +9,12 @@ test('all French months shown by eBay.fr', () => {
   assert.equal(c.toMonth('???'), null);
 });
 test('duplicate months and paths', () => {
-  const r = c.assignNames([{ month: '2025-01' }, { month: '2025-01' }, { month: null }]);
+  const r = c.assignNames([{ id: 'a1', month: '2025-01' }, { id: 'b2', month: '2025-01' }, { id: 'x/y:' + 'z'.repeat(60), month: null }]);
   assert.deepEqual(r.map((x) => x.stem), ['2025-01', '2025-01_2', 'unknown-month']);
-  assert.equal(c.pathFor(r[0], 'full'), 'ebay-statements/detailed/2025-01_ebay-statement_detailed.pdf');
+  assert.equal(c.pathFor(r[0], 'full'), 'ebay-statements/detailed/2025-01_ebay-statement_detailed_a1.pdf');
+  // The name does not depend on the order of the list, and stays valid whatever the identifier.
+  assert.equal(c.pathFor(r[1], 'full'), 'ebay-statements/detailed/2025-01_ebay-statement_detailed_b2.pdf');
+  assert.match(c.pathFor(r[2], 'summary'), /^ebay-statements\/summary\/unknown-month_ebay-statement_summary_[\w-]{1,40}\.pdf$/);
 });
 test('PDF detection', () => {
   assert.ok(c.isPdf(new TextEncoder().encode('%PDF-1.4')));
