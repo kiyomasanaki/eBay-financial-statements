@@ -94,7 +94,7 @@ async def until(check, seconds=30):
     raise AssertionError('timeout: condition never became true')
 async def only(p, n):
     """Last n statements through the period shortcut."""
-    await p.locator('#period').select_option(str(n))
+    await p.locator(f'#period input[value="{n}"]').check()
 
 @contextlib.asynccontextmanager
 async def browser(p, ext, mode='ok', scheme='dark'):
@@ -127,6 +127,7 @@ async def full_run(p, ext):
             assert (b.dl / f'ebay-statements/detailed/{y}-{m:02}_ebay-statement_detailed.pdf').read_text() == f'%PDF-1.4 id-{i} FULL_STATEMENT'
             assert (b.dl / f'ebay-statements/summary/{y}-{m:02}_ebay-statement_summary.pdf').read_text() == f'%PDF-1.4 id-{i} SUMMARY_STATEMENT'
         assert await b.panel.locator('#go').is_disabled()                # nothing left to download
+        assert await b.panel.locator('#overview').inner_text() == '100%\nSaved\n122\nNew, selected\n0\nNew, left out\n0'
         await b.panel.locator('#refresh').click(); await b.panel.locator('#content').wait_for(state='hidden'); await b.panel.locator('#content').wait_for()
         assert await b.panel.locator('#go').is_disabled()                # still nothing after reading the list again
         await b.panel.get_by_label('November 2026, summary').check()     # a saved statement can be taken again
@@ -137,6 +138,7 @@ async def full_run(p, ext):
 async def selection(p, ext):
     async with browser(p, ext) as b:
         await listed(b.panel); await only(b.panel, 2)
+        assert [await b.panel.locator(f'#n-{x}').inner_text() for x in ('saved', 'picked', 'left')] == ['0', '4', '118']
         await b.panel.locator('#all-full').uncheck(); await b.panel.get_by_label('October 2026, summary').uncheck()
         await b.panel.get_by_label('September 2026, detailed').check()
         assert await b.panel.locator('#go').inner_text() == 'Download 2 statements'
@@ -240,7 +242,7 @@ async def pictures(p, ext, folder):
             await b.panel.set_viewport_size({'width': 360, 'height': 720})
             await only(b.panel, 12); await go(b.panel); await b.panel.get_by_text('eBay is preparing').wait_for(); await shot('3-running')
             await b.ebay.reload(); await b.panel.get_by_text('Interrupted.').wait_for(); await b.panel.locator('#go').wait_for()
-            await asyncio.sleep(1.2); assert await b.panel.locator('.state.glitch').count() == 0; await shot('4-interrupted')
+            await asyncio.sleep(1.2); assert await b.panel.locator('.state.pop').count() == 0; await shot('4-interrupted')
 
 async def main():
     tmp = pathlib.Path(tempfile.mkdtemp()) / 'ext'; shutil.copytree(root / 'dist/chrome', tmp)

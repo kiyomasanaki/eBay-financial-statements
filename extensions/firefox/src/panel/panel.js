@@ -30,7 +30,7 @@
 
   const running = () => connected && state?.phase === 'running';
   const send = (msg) => port?.postMessage(msg);
-  const options = () => ({ limit: Number($('period').value), ...types, onlyNew: $('skip').checked });
+  const options = () => ({ limit: Number(document.querySelector('#period :checked').value), ...types, onlyNew: $('skip').checked });
 
   // ---------- Connection to the eBay tab ----------
   async function findTab() {
@@ -171,10 +171,10 @@
   function flash(k) {
     const w = cells.get(k)?.word;
     if (!w) return;
-    w.classList.remove('glitch');
+    w.classList.remove('pop');
     void w.offsetWidth;
-    w.classList.add('glitch');
-    setTimeout(() => w.classList.remove('glitch'), 200); // a leftover class would replay when a folded year opens
+    w.classList.add('pop');
+    setTimeout(() => w.classList.remove('pop'), 320); // a leftover class would replay when a folded year opens
   }
 
   // A group box is ticked when everything it would select is selected.
@@ -209,6 +209,26 @@
     setGroup($('all-summary'), available('summary', inPeriod()), locked);
     setGroup($('all-full'), available('full', inPeriod()), locked);
     $('period').disabled = $('skip').disabled = locked;
+    renderOverview();
+  }
+
+  // Every file eBay offers is counted once: saved, new and selected, or new and left out.
+  function renderOverview() {
+    const keys = TYPES.flatMap((type) => available(type));
+    const saved = keys.filter((k) => done.has(k)).length;
+    const fresh = keys.filter((k) => !done.has(k) && picked.has(k)).length;
+    const share = (n) => (keys.length ? (n * 100) / keys.length : 0);
+    $('percent').textContent = `${Math.floor(share(saved))}%`;
+    $('n-saved').textContent = saved;
+    $('n-picked').textContent = fresh;
+    $('n-left').textContent = keys.length - saved - fresh;
+    const arc = (id, n, from) => {
+      $(id).style.visibility = n ? '' : 'hidden';   // a round cap would still draw a dot
+      $(id).style.strokeDasharray = `${share(n)} 100`;
+      $(id).style.strokeDashoffset = -from;
+    };
+    arc('arc-saved', saved, 0);
+    arc('arc-picked', fresh, share(saved));
   }
 
   // ---------- Messages ----------
@@ -257,11 +277,8 @@
     const all = Object.values(state.tasks);
     const n = all.filter((t) => t.status === 'done').length;
     $('count').textContent = `${n} / ${all.length}`;
-    const segments = Math.min(all.length, 32);
     const bar = $('bar');
-    if (bar.children.length !== segments) bar.replaceChildren(...Array.from({ length: segments }, () => el('i')));
-    const lit = all.length ? Math.floor((n * segments) / all.length) : 0;
-    [...bar.children].forEach((s, i) => s.classList.toggle('on', i < lit));
+    bar.firstElementChild.style.width = `${all.length ? (n * 100) / all.length : 0}%`;
     bar.setAttribute('aria-valuemax', all.length);
     bar.setAttribute('aria-valuenow', n);
     const w = state.wait;
