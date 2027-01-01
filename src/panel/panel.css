@@ -131,7 +131,7 @@ footer { padding: 14px 16px 16px; border-top: 1px solid var(--rim); border-radiu
 @media (max-width: 320px) {
   header { padding-left: 14px; padding-right: 10px; }
   main, footer { padding-left: 10px; padding-right: 10px; }
-  h1 { font-size: 19px; }
+  h1 { font-size: 17px; }
   #overview { gap: 14px; padding: 14px; }
   #ring { width: 74px; height: 74px; }
   #percent { font-size: 17px; }
