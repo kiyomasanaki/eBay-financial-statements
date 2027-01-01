@@ -1,12 +1,71 @@
-// Enregistre les fichiers dans Téléchargements/releves-ebay/ et ouvre la page eBay au clic sur l'icône.
+// Opens the side panel and the eBay page, saves files to Downloads/ebay-statements/,
+// and keeps the working eBay tab from being discarded.
 const api = globalThis.browser ?? globalThis.chrome;
 const PAGE = 'https://www.ebay.fr/mes/transaction-reports?q=statement';
-const SAFE_PATH = /^releves-ebay\/(?:(?:recapitulatif|detaille)\/[\w-]+\.pdf|rapport\.txt)$/;
+const PAGE_MATCH = 'https://www.ebay.fr/mes/transaction-reports*';
+const SAFE_PATH = /^ebay-statements\/(?:(?:summary|detailed)\/[\w-]+\.pdf|report\.txt)$/;
 
-api.action.onClicked.addListener(() => api.tabs.create({ url: PAGE }));
+api.action.onClicked.addListener((tab) => {
+  // Must run before any await: browsers only open the panel during the click itself.
+  const opening = api.sidebarAction ? api.sidebarAction.open() : api.sidePanel.open({ windowId: tab.windowId });
+  Promise.resolve(opening).catch((e) => console.error(e));
+  showPage(tab.windowId).catch((e) => console.error(e));
+});
 
-// Chrome : pas de createObjectURL dans un service worker, on passe par data:.
-// Firefox : data: est refusé par l'API downloads, on passe par un blob.
+async function showPage(windowId) {
+  const tabs = await api.tabs.query({ windowId, url: PAGE_MATCH });
+  const tab = tabs.find((t) => t.active) || tabs[0];
+  if (tab) await api.tabs.update(tab.id, { active: true });
+  else await api.tabs.create({ windowId, url: PAGE });
+}
+
+// ---------- Working tab ----------
+// One record per working tab, in storage.session so it survives the service worker going idle.
+const jobKey = (tabId) => `job:${tabId}`;
+const readJob = async (tabId) => (await api.storage.session.get(jobKey(tabId)))[jobKey(tabId)];
+const setDiscardable = (tabId, autoDiscardable) => api.tabs.update(tabId, { autoDiscardable }).catch(() => {});
+
+let queue = Promise.resolve();
+const inOrder = (task) => {
+  const result = queue.then(task);
+  queue = result.catch(() => {});
+  return result;
+};
+
+async function jobBegin(tabId) {
+  const known = await readJob(tabId);
+  const original = known ? known.original : (await api.tabs.get(tabId)).autoDiscardable ?? true;
+  await api.storage.session.set({ [jobKey(tabId)]: { original } });
+  await api.storage.session.remove('interrupted');
+  await setDiscardable(tabId, false);
+}
+
+async function jobEnd(tabId) {
+  const job = await readJob(tabId);
+  if (!job) return;
+  await setDiscardable(tabId, job.original);
+  await api.storage.session.remove(jobKey(tabId));
+}
+
+async function jobLost(tabId) {
+  if (!(await readJob(tabId))) return;
+  await jobEnd(tabId);
+  await api.storage.session.set({ interrupted: { at: Date.now() } });
+}
+
+api.tabs.onRemoved.addListener((tabId) => { inOrder(() => jobLost(tabId)); });
+api.tabs.onUpdated.addListener((tabId, change) => {
+  if (!change.status) return;
+  inOrder(async () => {
+    if (!(await readJob(tabId))) return;
+    const alive = await api.tabs.sendMessage(tabId, { type: 'ping' }).catch(() => null);
+    if (!alive?.running) await jobLost(tabId);
+  });
+});
+
+// ---------- Files ----------
+// Chrome: no createObjectURL in a service worker, so use data:.
+// Firefox: the downloads API rejects data:, so use a blob.
 function toUrl(b64, mime) {
   if (typeof URL.createObjectURL !== 'function') return `data:${mime};base64,${b64}`;
   const bytes = Uint8Array.from(atob(b64), (c) => c.charCodeAt(0));
@@ -14,15 +73,17 @@ function toUrl(b64, mime) {
 }
 
 async function save({ path, b64, mime }) {
-  if (!SAFE_PATH.test(path)) throw new Error('Chemin refusé');
+  if (!SAFE_PATH.test(path)) throw new Error('Path rejected');
   const url = toUrl(b64, mime);
   try {
-    const id = await api.downloads.download({ url, filename: path, conflictAction: 'overwrite', saveAs: false });
+    // A PDF is never replaced: the browser adds (1) to the new name. Only the report is.
+    const conflictAction = path.endsWith('.pdf') ? 'uniquify' : 'overwrite';
+    const id = await api.downloads.download({ url, filename: path, conflictAction, saveAs: false });
     for (;;) {
       const [item] = await api.downloads.search({ id });
-      if (!item) throw new Error('Téléchargement introuvable');
+      if (!item) throw new Error('Download not found');
       if (item.state === 'complete') return { ok: true };
-      if (item.state === 'interrupted') throw new Error(`Enregistrement interrompu (${item.error || 'inconnu'})`);
+      if (item.state === 'interrupted') throw new Error(`Saving was interrupted (${item.error || 'unknown'})`);
       await new Promise((r) => setTimeout(r, 150));
     }
   } finally {
@@ -30,8 +91,18 @@ async function save({ path, b64, mime }) {
   }
 }
 
-api.runtime.onMessage.addListener((msg, _sender, reply) => {
-  if (msg?.type !== 'save') return false;
-  save(msg).then(reply, (e) => reply({ ok: false, error: e.message }));
+const HANDLERS = {
+  save: (msg) => save(msg),
+  'job-begin': (_msg, tabId) => inOrder(() => jobBegin(tabId)),
+  'job-end': (_msg, tabId) => inOrder(() => jobEnd(tabId)),
+  // A page that has just loaded cannot be working: an open record means the job died with the old page.
+  hello: (_msg, tabId) => inOrder(() => jobLost(tabId)),
+  'show-page': (msg) => showPage(msg.windowId)
+};
+
+api.runtime.onMessage.addListener((msg, sender, reply) => {
+  const handler = HANDLERS[msg?.type];
+  if (!handler) return false;
+  handler(msg, sender.tab?.id).then((r) => reply(r ?? { ok: true }), (e) => reply({ ok: false, error: e.message }));
   return true;
 });

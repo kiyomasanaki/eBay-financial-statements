@@ -4,25 +4,25 @@ __pycache__/
 .venv/
 venv/
 
-# Archives et paquets d'extension
+# Archives and extension packages
 *.zip
 *.xpi
 *.crx
 web-ext-artifacts/
 
-# Clés et secrets (clé de signature Chrome, identifiants Mozilla)
+# Keys and secrets (Chrome signing key, Mozilla credentials)
 *.pem
 .env
 .env.*
 
-# Jamais de données personnelles dans le dépôt
+# Never commit personal data
 *.har
 *.pdf
 *-attachment.txt
-releves-ebay/
-rapport.txt
+ebay-statements/
+report.txt
 
-# Système, éditeurs et outils locaux
+# System, editors and local tools
 .DS_Store
 Thumbs.db
 *:Zone.Identifier

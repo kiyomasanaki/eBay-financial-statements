@@ -1,15 +1,16 @@
-// Fonctions pures : lecture de la liste, dates, noms de fichiers. Testées dans tests/core.test.js.
+// Pure functions: list parsing, dates, file names. Tested in tests/core.test.js.
 (() => {
+  // French month names as shown by eBay.fr, without accents
   const MONTHS = ['janv', 'fevr', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
-  const ROOT = 'releves-ebay';
+  const ROOT = 'ebay-statements';
   const TYPES = {
-    summary: { folder: 'recapitulatif', suffix: 'recapitulatif' },
-    full: { folder: 'detaille', suffix: 'detaille' }
+    summary: { folder: 'summary', suffix: 'summary' },
+    full: { folder: 'detailed', suffix: 'detailed' }
   };
 
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  // « 01 nov. 2026 - 30 nov. 2026 » ou « Relevé du nov. 2026 » -> « 2026-11 »
+  // eBay.fr text such as "01 nov. 2026 - 30 nov. 2026" -> "2026-11"
   function toMonth(text) {
     const re = /([a-z]{3,})\.?\s+(\d{4})/g;
     let m;
@@ -49,17 +50,102 @@
     return { rows: m.reportDataRows.map(parseRow), next: m.paginationModel?.next?.action?.params || null };
   }
 
-  // Un nom stable par relevé ; deux relevés du même mois reçoivent _2, _3...
+  // Adds one page to the list and returns the next offset, or null at the real end.
+  // Anything that would silently shorten the list throws instead.
+  function addPage(all, page, offset) {
+    const before = all.size;
+    page.rows.forEach((r, i) => {
+      if (r.id) all.set(r.id, { ...r, offset });
+      else all.set(`none-${offset + i}`, { ...r, id: `none-${offset + i}`, noId: true, offset, summary: { state: 'absent' }, full: { state: 'absent' } });
+    });
+    if (!page.next) {
+      if (all.size && [...all.values()].every((r) => r.noId)) throw new Error('No statement has an identifier: eBay may have changed its page');
+      return null;
+    }
+    if (all.size === before) throw new Error('The statement list is incomplete: eBay announced another page but it could not be followed');
+    // Never follow the offset eBay announces: before the last page it gives the total (67), not the next position (60).
+    return offset + page.rows.length;
+  }
+
+  // Field names only, never their values: safe to share.
+  const diagnose = (data, where) => ({
+    ...where,
+    keys: Object.keys(data || {}),
+    modules: Object.keys(data?.modules || {}),
+    rowsIsArray: Array.isArray(data?.modules?.reportDataRows)
+  });
+
+  const key = (id, type) => `${id}|${type}`;
+
+  function byYear(rows) {
+    const years = new Map();
+    for (const r of rows) {
+      const y = r.month ? r.month.slice(0, 4) : '';
+      if (!years.has(y)) years.set(y, []);
+      years.get(y).push(r);
+    }
+    return [...years].map(([year, list]) => ({ year, rows: list })).sort((a, b) => b.year.localeCompare(a.year));
+  }
+
+  const monthKey = (year, index) => { const d = new Date(Date.UTC(year, index, 1)); return d.toISOString().slice(0, 7); };
+
+  // Latest month of the list that is over: the current month may still change.
+  function lastFullMonth(rows, now = new Date()) {
+    const current = monthKey(now.getFullYear(), now.getMonth());
+    return rows.map((r) => r.month).filter((m) => m && m < current).sort().pop() || null;
+  }
+
+  // 'month' is the last full month, 'year' the 12 months ending with it, anything else the whole list.
+  function inPeriod(rows, period, now) {
+    if (period !== 'month' && period !== 'year') return rows;
+    const to = lastFullMonth(rows, now);
+    if (!to) return [];
+    const [y, m] = to.split('-').map(Number);
+    const from = period === 'month' ? to : monthKey(y, m - 12);
+    return rows.filter((r) => r.month && r.month >= from && r.month <= to);
+  }
+
+  // What the shortcuts (types, skip) tick among the given statements.
+  function selection(rows, done, opts) {
+    const keys = new Set();
+    for (const r of rows) {
+      for (const type of ['summary', 'full']) {
+        if (opts[type] && r[type].state !== 'absent' && !(opts.onlyNew && done.has(key(r.id, type)))) keys.add(key(r.id, type));
+      }
+    }
+    return keys;
+  }
+
+  function missingMonths(list) {
+    const months = [...new Set(list.filter(Boolean))].sort();
+    const gaps = [];
+    for (let i = 1; i < months.length; i++) {
+      let [y, m] = months[i - 1].split('-').map(Number);
+      for (;;) {
+        m++; if (m > 12) { m = 1; y++; }
+        const k = `${y}-${String(m).padStart(2, '0')}`;
+        if (k >= months[i]) break;
+        gaps.push(k);
+      }
+    }
+    return gaps;
+  }
+
+  // Name shown to the user; extra statements for the same month get _2, _3...
   function assignNames(rows) {
     const seen = {};
     return rows.map((r) => {
-      const base = r.month || 'mois-inconnu';
+      const base = r.month || 'unknown-month';
       seen[base] = (seen[base] || 0) + 1;
       return { ...r, stem: seen[base] > 1 ? `${base}_${seen[base]}` : base };
     });
   }
 
-  const pathFor = (row, type) => `${ROOT}/${TYPES[type].folder}/${row.stem}_releve-ebay_${TYPES[type].suffix}.pdf`;
+  // The identifier keeps apart two accounts, or two statements of the same month.
+  const pathFor = (row, type) => {
+    const id = String(row.id).replace(/[^\w-]/g, '-').slice(-40);
+    return `${ROOT}/${TYPES[type].folder}/${row.month || 'unknown-month'}_ebay-statement_${TYPES[type].suffix}_${id}.pdf`;
+  };
 
   const query = (params) => Object.entries(params)
     .filter(([, v]) => v !== undefined && v !== null)
@@ -67,7 +153,7 @@
 
   const isPdf = (bytes) => bytes.length > 4 && String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-';
 
-  const api = { ROOT, toMonth, parseRow, parsePage, assignNames, pathFor, query, isPdf };
+  const api = { ROOT, toMonth, parseRow, parsePage, addPage, diagnose, key, byYear, lastFullMonth, inPeriod, selection, missingMonths, assignNames, pathFor, query, isPdf };
   globalThis.RFE_CORE = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

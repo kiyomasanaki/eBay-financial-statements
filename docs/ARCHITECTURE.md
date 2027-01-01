@@ -1,134 +1,160 @@
 # Architecture
 
-Documentation technique pour modifier l'extension. Pour l'installer et l'utiliser, voir le [README](../README.md).
+Technical documentation for changing the extension. To install and use it, see the [README](../README.md).
 
-JavaScript sans dépendance ni étape de compilation, Manifest V3, une seule base de code pour Chrome et Firefox.
+JavaScript with no dependency and no compile step, Manifest V3, one code base for Chrome and Firefox.
 
-## Où se trouve quoi
+## What is where
 
-| Chemin | Rôle |
+| Path | Role |
 |---|---|
-| [`src/config.js`](../src/config.js) | Réglages de rythme : pauses, délais, nombre d'essais |
-| [`src/core.js`](../src/core.js) | Fonctions pures : lecture des réponses eBay, mois, noms de fichiers |
-| [`src/content.js`](../src/content.js) | Requêtes vers eBay, déroulé complet, rapport, panneau affiché dans la page |
-| [`src/background.js`](../src/background.js) | Clic sur l'icône, enregistrement des fichiers sur le disque |
-| [`manifest.base.json`](../manifest.base.json) | Manifeste commun, et numéro de version |
-| [`scripts/build.py`](../scripts/build.py) | Ajoute les clés propres à chaque navigateur, crée `dist/` et les archives |
-| [`tests/core.test.js`](../tests/core.test.js) | Tests unitaires de `core.js` |
-| [`tests/e2e.py`](../tests/e2e.py) | Parcours complet dans Chromium sur une fausse page eBay |
-| `extensions/chrome`, `extensions/firefox` | Copies prêtes à charger, identiques à la sortie de `build.py` |
+| [`src/config.js`](../src/config.js) | Pacing settings: pauses, timeouts, number of attempts |
+| [`src/core.js`](../src/core.js) | Pure functions: eBay response parsing, list checks, selection, months, file names |
+| [`src/content.js`](../src/content.js) | Engine running in the eBay page: requests, main flow, report. Adds nothing to the page |
+| [`src/background.js`](../src/background.js) | Icon click, saving files to disk, protection of the working tab |
+| [`src/panel/`](../src/panel) | Side panel: HTML, CSS, scripts and font. `theme.js` picks light or dark |
+| [`manifest.base.json`](../manifest.base.json) | Shared manifest, and version number |
+| [`scripts/build.py`](../scripts/build.py) | Adds browser-specific keys, creates `dist/` and the archives |
+| [`tests/core.test.js`](../tests/core.test.js) | Unit tests for `core.js` |
+| [`tests/e2e.py`](../tests/e2e.py) | Full runs in Chromium on a fake eBay page |
+| `extensions/chrome`, `extensions/firefox` | Ready-to-load copies, identical to the output of `build.py` |
 
-Modifier `src/`, `icons/` ou `manifest.base.json`, jamais `extensions/` directement. `build.py` écrit dans `dist/` seulement : `extensions/` doit être mis à jour à la main.
+Edit `src/`, `icons/` or `manifest.base.json`, never `extensions/` directly. `build.py` only writes to `dist/`: `extensions/` must be updated by hand.
 
-## Vue d'ensemble
+## Overview
 
 ```
-Page eBay (content script)                      Arrière-plan
-config.js -> core.js -> content.js  --save-->   background.js -> API downloads
-                          |
-                          +-- fetch, session du navigateur --> www.ebay.fr
-                          +-- storage.local : relevés déjà téléchargés
+Side panel            eBay page (content script)             Background
+panel.js  <--port-->  config.js, core.js, content.js  -->    background.js -> downloads API
+                        |                                      |
+                        +-- fetch, browser session             +-- storage.session: working tab
+                        +-- storage.local: saved statements
 ```
 
-L'ordre de chargement compte : `config.js` définit `RFE_CONFIG`, `core.js` définit `RFE_CORE`, et `content.js` lit les deux.
+Load order matters: `config.js` defines `RFE_CONFIG`, `core.js` defines `RFE_CORE`, and `content.js` reads both. The panel loads `core.js` too.
 
-## Déroulé d'un téléchargement
+Chrome uses `side_panel`, Firefox `sidebar_action`: `build.py` adds the right keys. In `background.js`, the panel must be opened before any `await`, or the browser refuses.
 
-La fonction `run()` de `content.js` enchaîne :
+## Messages
 
-1. `listAll()` lit toutes les pages de la liste et attribue un nom à chaque relevé.
-2. Une tâche est créée par relevé et par type choisi. Les tâches déjà faites sont ignorées si la case est cochée.
-3. Les relevés prêts sont téléchargés un par un.
-4. `prepareAndDownload()` traite les autres : au plus `prepareWindow` demandes en attente, relecture de la liste toutes les `pollMs`, téléchargement dès qu'un relevé est prêt.
-5. `rapport.txt` est écrit, même après un arrêt, si au moins une tâche existait.
+The panel connects to the eBay tab of its own window with `tabs.connect`.
 
-### États
-
-État d'un relevé chez eBay, calculé par `parseRow()` :
-
-| État | Sens |
+| From, to | Messages |
 |---|---|
-| `ready` | Téléchargeable maintenant |
-| `request` | À demander à eBay d'abord (relevés détaillés seulement) |
-| `pending` | Option présente mais inutilisable, en général en préparation |
-| `absent` | Option non proposée |
+| Panel to page | `list`, `start` with `items: [{ id, type }]`, `stop` |
+| Page to panel | `state` (the whole state, after each change), `busy` (another tab holds the lock) |
+| Page to background | `save`, `job-begin`, `job-end`, `hello` (page just loaded) |
+| Background to page | `ping`, answered with `{ running }` |
+| Panel to background | `show-page` |
 
-État d'une tâche : `todo`, `waiting`, puis `done`, `skipped`, `failed` ou `late` (délai `prepareTimeoutMs` dépassé).
+The state lives in the page. Closing the panel stops nothing, and a new panel receives the current state.
 
-## Adresses eBay utilisées
+## Download flow
 
-Adresses internes, non documentées par eBay, déduites ici du code. Toutes sont des requêtes GET sous `/mes/ajax/transaction-reports/`.
+1. `list()` reads every page of the list. `addPage()` and `listAll()` give either the complete list or an error, never a shortened list. The next position is the current one plus the rows received: the `offset` eBay announces before the last page is the total, and following it skips statements. A statement without an identifier stays in the list, marked "Not offered", with a message.
+2. The panel ticks statements with `selection()`, then the user adjusts.
+3. `start()` takes the lock, then `run()` creates one task per selected file. A list older than 5 minutes is read again first.
+4. Statements that are ready are downloaded one by one.
+5. `prepareAndDownload()` handles the others: at most `prepareWindow` pending requests, list read again every `pollMs`, download as soon as a statement is ready.
+6. `report.txt` is written, even after a stop. It covers this run only. It is not written if the eBay tab is lost.
 
-| Chemin | Paramètres | Réponse attendue |
-|---|---|---|
-| `get` | `limit`, `offset`, `q=statement` | JSON : `modules.reportDataRows` et `modules.paginationModel` |
-| `request/get` | `params` fournis par eBay dans la ligne | JSON, contenu ignoré sauf `error` |
-| `download` | `params` fournis par eBay dans la ligne | PDF, vérifié par son en-tête `%PDF-` |
+### One job at a time
 
-Si eBay change sa page, commencer par `parsePage()` et `parseRow()` dans `core.js`.
+`start()` runs inside `navigator.locks.request('rfe-job', { ifAvailable: true })`. The lock is shared by all `www.ebay.fr` tabs and windows of the profile, and the browser releases it if the page goes away. The `done` list is read and written only while holding it.
 
-### Réaction aux erreurs
+### Working tab and interruptions
 
-| Réponse | Réaction |
+During a job, the tab has `autoDiscardable: false`. `background.js` keeps the original value in `storage.session` under `job:<tab id>` and restores it at the end, on Stop, on error, or when the tab is lost.
+
+A job is lost when its tab is closed (`tabs.onRemoved`), reloaded (`hello` while a record is open), or left (`tabs.onUpdated`, then no answer to `ping`). `interrupted` is then set in `storage.session` for the panel to show.
+
+If the extension itself is reloaded during a job, `storage.session` is cleared, so that tab keeps `autoDiscardable: false` until it is closed.
+
+### States
+
+State of a statement on eBay, computed by `parseRow()`:
+
+| State | Meaning |
 |---|---|
-| 401, redirection vers `signin.*`, ou `error: auth_required` | Arrêt complet |
-| JSON attendu mais illisible | Arrêt complet |
-| 403 | Arrêt complet |
-| 429 ou 503 | Attente de `busyMs`, puis arrêt complet si cela se répète sur la même requête |
-| Autre erreur HTTP ou réseau | `attempts` essais au total, puis échec |
-| Contenu autre qu'un PDF | Échec de ce relevé, le reste continue |
+| `ready` | Can be downloaded now |
+| `request` | Must be requested from eBay first (detailed statements only) |
+| `pending` | Option present but unusable, usually being prepared |
+| `absent` | Option not offered |
 
-Dans le code, `HaltError` signifie « eBay bloque, on n'insiste pas » et `StopError` « l'utilisateur a cliqué sur Arrêter ». Toute autre erreur survenant sur un relevé ne touche que lui.
+State of a task: `todo`, `waiting`, `active`, then `done`, `failed` or `late` (`prepareTimeoutMs` exceeded).
 
-## Réglages
+## eBay addresses used
 
-Dans `src/config.js`. Les valeurs sont lentes exprès, pour ménager eBay.
+Internal addresses, not documented by eBay, described here from the code. All are GET requests under `/mes/ajax/transaction-reports/`.
 
-| Clé | Valeur | Effet |
+| Path | Parameters | Expected response |
 |---|---|---|
-| `pageSize` | 30 | Relevés par page de liste |
-| `maxPages` | 20 | Limite de lecture, soit 600 relevés |
-| `pauseMs` | 1,5 s | Pause entre deux requêtes |
-| `pollMs` | 15 s | Intervalle de vérification pendant la préparation |
-| `prepareTimeoutMs` | 15 min | Attente maximale par relevé |
-| `prepareWindow` | 5 | Relevés demandés en même temps |
-| `retryMs` | 5 s | Attente avant un nouvel essai |
-| `busyMs` | 60 s | Attente quand eBay est occupé |
-| `attempts` | 3 | Essais par requête |
+| `get` | `limit`, `offset`, `q=statement` | JSON: `modules.reportDataRows` and `modules.paginationModel` |
+| `request/get` | `params` given by eBay in the row | JSON, content ignored except `error` |
+| `download` | `params` given by eBay in the row | PDF, checked by its `%PDF-` header |
 
-## Enregistrement et données
+If eBay changes its page, start with `parsePage()` and `parseRow()` in `core.js`. Month names are parsed in French because eBay.fr returns them in French.
 
-- `content.js` envoie `{ type: 'save', path, b64, mime }` à `background.js`, qui répond `{ ok: true }` ou `{ ok: false, error }`.
-- `SAFE_PATH` limite l'écriture à `releves-ebay/`. Tout nouveau dossier ou type de fichier doit y être ajouté.
-- Un fichier de même nom est écrasé.
-- Chrome passe par une URL `data:`, Firefox par une URL `blob:` (raisons dans `toUrl()`).
-- `storage.local` ne contient qu'une clé, `done` : une liste de `<identifiant du relevé>|summary` ou `|full`.
-- Permissions : `downloads` et `storage`. Le script ne s'exécute que sur `https://www.ebay.fr/mes/transaction-reports*`.
+### Error handling
+
+| Response | Reaction |
+|---|---|
+| 401, redirect to `signin.*`, or `error: auth_required` | Full stop |
+| Unreadable response where JSON is expected | Full stop |
+| JSON without a statement list, or incomplete list | Visible error, with **Copy diagnostic** (status, page and field names, never values) |
+| 403 | Full stop |
+| 429 or 503 | Wait `busyMs`, then full stop if it happens again on the same request |
+| Other HTTP or network error | `attempts` tries in total, then failure |
+| Content that is not a PDF | This statement fails, the rest continues |
+
+In the code, `HaltError` means "eBay blocks us, do not insist" and `StopError` means "the user clicked Stop". Any other error on a statement affects only that statement.
+
+## Settings
+
+In `src/config.js`. Values are slow on purpose, to go easy on eBay.
+
+| Key | Value | Effect |
+|---|---|---|
+| `pageSize` | 30 | Statements per list page |
+| `maxPages` | 20 | Reading limit, i.e. 600 statements |
+| `pauseMs` | 1.5 s | Pause between two requests |
+| `pollMs` | 15 s | Check interval during preparation |
+| `prepareTimeoutMs` | 15 min | Maximum wait per statement |
+| `prepareWindow` | 5 | Statements requested at the same time |
+| `retryMs` | 5 s | Wait before a new try |
+| `busyMs` | 60 s | Wait when eBay is busy |
+| `attempts` | 3 | Tries per request |
+
+## Saving and data
+
+- `content.js` sends `{ type: 'save', path, b64, mime }` to `background.js`, which answers `{ ok: true }` or `{ ok: false, error }`.
+- `SAFE_PATH` restricts writes to `ebay-statements/`. Any new folder or file type must be added there.
+- PDF names end with the statement identifier (`pathFor()`), so two accounts or two statements of one month never share a name. A PDF is never overwritten (`uniquify`). `report.txt` is.
+- Chrome uses a `data:` URL, Firefox a `blob:` URL (reasons in `toUrl()`).
+- `storage.local` holds a single key, `done`: a list of `<statement id>|summary` or `|full`.
+- The panel's `localStorage` holds `theme`, only when the user picked the theme the system does not use.
+- Permissions: `downloads`, `storage`, `sidePanel` (Chrome), and access to `https://www.ebay.fr/*` to find the statements tab. The script only runs on `https://www.ebay.fr/mes/transaction-reports*`.
 
 ## Tests
 
-`node --test tests/core.test.js` n'a besoin que de Node.
+`node --test tests/core.test.js` only needs Node.
 
-`tests/e2e.py` demande Playwright pour Python avec Chromium, et un `dist/` à jour :
+`tests/e2e.py` needs Playwright for Python with Chromium, and an up-to-date `dist/`:
 
 ```
 pip install playwright
 playwright install chromium
 python3 scripts/build.py
-python3 tests/e2e.py [dossier_captures]
+python3 tests/e2e.py [screenshot_folder]
 ```
 
-Il simule 61 mois de relevés, avec des délais raccourcis, selon quatre scénarios : `ok`, `late`, `auth` et `blocked`. Seul `ok` vérifie précisément le résultat. Les trois autres exigent un `rapport.txt`, mais leur contenu est seulement affiché et doit être relu. Firefox n'est pas testé automatiquement.
+It simulates 61 months of statements, with shortened delays, and blocks all real network access. It covers full and partial downloads, eBay errors, unreadable or incomplete lists, two tabs starting together, lost tabs, and `autoDiscardable`. With a folder, it also takes screenshots in both themes.
 
-## Points d'attention
+Playwright cannot click the extension icon, so the panel is opened as a tab. Check the icon click, and Firefox, by hand.
 
-- **Deux relevés pour un même mois** : le suffixe `_2` dépend de l'ordre de la liste eBay. Si un relevé apparaît plus tard avant un autre du même mois, il prend son nom et écrase son fichier. L'ancien, noté comme déjà téléchargé, n'est pas repris.
-- **Plusieurs comptes eBay** : les noms de fichiers ne contiennent pas le compte. Les relevés d'un second compte écrasent ceux du premier pour les mêmes mois.
-- **« 12 derniers mois »** : l'option garde les 12 premières lignes de la liste, pas 12 mois calculés.
+## Release
 
-## Publier une version
-
-1. Changer `version` dans `manifest.base.json`.
-2. Lancer `build.py`, puis les deux séries de tests.
-3. Recopier `dist/chrome` et `dist/firefox` dans `extensions/`.
-4. Distribuer les archives `dist/releves-ebay-<navigateur>-<version>.zip`.
+1. Change `version` in `manifest.base.json`.
+2. Run `build.py`, then both test suites.
+3. Copy `dist/chrome` and `dist/firefox` into `extensions/`.
+4. Distribute the `dist/ebay-statements-<browser>-<version>.zip` archives.
