@@ -1,74 +1,177 @@
 <div align="center">
 
-<img src="icons/128.png" width="88" alt="">
+<img src=".github/readme/banner.webp" alt="Financial Statements for eBay: every statement, saved as PDF" width="100%">
 
-# Financial Statements for eBay
+<h3>All your eBay.fr statements. One click. Sorted PDFs.</h3>
 
-Download all your eBay.fr financial statements as PDFs, in one click.
+A browser extension that downloads your **eBay financial statements** and names them by month.<br />No password to type. Nothing sent to third parties.
 
-![Chrome 116+](https://img.shields.io/badge/Chrome-116%2B-007bff)
-![Firefox 140+](https://img.shields.io/badge/Firefox-140%2B-007bff)
-![Manifest V3](https://img.shields.io/badge/Manifest-V3-007bff)
-[![MIT License](https://img.shields.io/badge/License-MIT-007bff)](LICENSE)
+<a href="https://github.com/kiyomasanaki/eBay-financial-statements/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/kiyomasanaki/eBay-financial-statements?style=for-the-badge&label=release&color=007bff"></a> <img alt="telemetry: none" src="https://img.shields.io/badge/telemetry-none-00bc7d?style=for-the-badge"> <a href="LICENSE"><img alt="license: MIT" src="https://img.shields.io/badge/license-MIT-ff8a73?style=for-the-badge"></a>
+
+<a href="https://github.com/kiyomasanaki/eBay-financial-statements/releases/latest"><img alt="Download the extension" height="40" src="https://img.shields.io/badge/%E2%AC%87%20Download%20for%20Chrome%20or%20Firefox-007bff?style=for-the-badge"></a> <a href="#install"><img alt="How to install" height="40" src="https://img.shields.io/badge/How%20to%20install-0b2f5e?style=for-the-badge"></a>
+
+<br />
+
+<img src=".github/readme/demo.webp" alt="The side panel: statements ticked by month, a download in progress, and the dark theme" width="1000">
+
+<sub>The real panel, filled with sample data.</sub>
+
+<br />
+
+<a href="#features">✨ Features</a> &nbsp;·&nbsp; <a href="#install">📦 Install</a> &nbsp;·&nbsp; <a href="#use">🚀 Use</a> &nbsp;·&nbsp; <a href="#faq">💬 FAQ</a> &nbsp;·&nbsp; <a href="#code">🛠️ Code</a>
 
 </div>
 
+---
+
+<a id="features"></a>
+
 ## ✨ What it does
 
-- **Side panel**: opens next to the eBay page and lists every statement by year and month, in light or dark. It follows your system, and a button switches it.
-- **Pick exactly what you need**: everything, a period, a year, or single files. Summary and detailed PDFs, sorted by type and named by month.
-- **Older statements included**: it asks eBay for those that are not ready, waits, then downloads them.
-- **Resumes**: it skips statements you already downloaded.
-- **Careful**: if eBay asks for a verification or refuses a request, it stops. If the list cannot be read in full, it says so.
+<table>
+<tr>
+<td width="33%" valign="top">
 
-```
+### 🗂️ Side panel
+Opens next to the eBay page and lists every statement by year and month.
+
+</td>
+<td width="33%" valign="top">
+
+### ✅ Your selection
+The last full month, one year, everything, or single files. Summary, detailed, or both.
+
+</td>
+<td width="33%" valign="top">
+
+### ⏳ Older statements
+It asks eBay for those that are not ready, waits, then downloads them.
+
+</td>
+</tr>
+<tr>
+<td valign="top">
+
+### ↩️ Resumes
+It skips what you already downloaded and continues after an interruption.
+
+</td>
+<td valign="top">
+
+### 🛑 Careful
+It stops if eBay asks for a verification or refuses a request, and tells you if the list is incomplete.
+
+</td>
+<td valign="top">
+
+### 🌗 Light and dark
+It follows your system. A button switches the theme.
+
+</td>
+</tr>
+</table>
+
+Your files, sorted by type and named by month:
+
+```text
 Downloads/ebay-statements/
 ├── summary/2026-11_ebay-statement_summary_<id>.pdf
 ├── detailed/2026-11_ebay-statement_detailed_<id>.pdf
 └── report.txt
 ```
 
-## 🔒 Privacy
+> [!NOTE]
+> **Privacy.** The extension uses your open eBay session, so it never asks for your password. The PDFs go straight from eBay to your computer.
 
-No password needed: the extension uses your open eBay session. It sends nothing to third parties, and the PDFs go straight from eBay to your computer.
+---
+
+<a id="install"></a>
 
 ## 📦 Install
 
-Download the project (**Code > Download ZIP**) and unzip it.
+Get the archive for your browser from the [latest release](https://github.com/kiyomasanaki/eBay-financial-statements/releases/latest) and unzip it into a folder you will keep.
 
-**Chrome, Edge, Brave**
+### Chrome, Edge, Brave (116 or later)
 
 1. Open `chrome://extensions` and turn on **Developer mode**.
 2. Click **Load unpacked**.
-3. Select the `extensions/chrome` folder.
+3. Select the unzipped folder.
 
-**Firefox**
+### Firefox (140 or later)
 
 1. Open `about:debugging#/runtime/this-firefox`.
 2. Click **Load Temporary Add-on**.
-3. Select the `extensions/firefox/manifest.json` file.
+3. Select `manifest.json` in the unzipped folder.
 
-Firefox removes the extension on restart because it is not signed by Mozilla.
+> [!WARNING]
+> Firefox removes the extension on restart because it is not signed by Mozilla.
+
+---
+
+<a id="use"></a>
 
 ## 🚀 Use
 
-1. Click the extension icon. The side panel opens and shows your eBay statements page. Sign in if eBay asks.
-2. Tick the statements you want. The period (last full month, one year, all), the **Summary** and **Detailed** columns and the year boxes tick several at once.
-3. Click **Download**, and keep the eBay tab open until the end. You can close the panel.
+1. **Open**: click the extension icon. The panel shows your statements. Sign in if eBay asks.
+2. **Pick**: choose a period, or tick columns, years and single files.
+3. **Download**: click the button and keep the eBay tab open until the end. You can close the panel.
 
-One download runs at a time. If the eBay tab is closed or reloaded, the panel says **Interrupted**: reopen the page to continue with what is left.
+> [!TIP]
+> Does the browser ask where to save each file? Turn that option off in its download settings.
 
-💡 Does the browser ask where to save each file? Turn that option off in its download settings.
+---
 
-💡 **Saved** means already downloaded by the extension. Deleted some PDFs and want them back? Tick them again, or uncheck **Skip those already downloaded**.
+<a id="faq"></a>
 
-## ⚠️ Limits
+## 💬 FAQ
 
-- eBay.fr only. The extension relies on internal eBay addresses, which can change without notice.
-- Statements of several eBay accounts go to the same folders. They never replace each other: each name ends with the eBay identifier of the statement.
-- Downloading a statement again keeps the first PDF and adds `(1)` to the new one. `report.txt` only covers the last run.
+<details>
+<summary><b>Does it work outside eBay.fr?</b></summary>
+<br>
 
-## 🛠️ Develop
+No, eBay.fr only. The extension relies on internal eBay addresses, which can change without notice.
+
+</details>
+
+<details>
+<summary><b>The panel says "Interrupted". What now?</b></summary>
+<br>
+
+The eBay tab was closed or reloaded. Reopen the page and download again: it continues with what is left.
+
+</details>
+
+<details>
+<summary><b>How do I download a "Saved" statement again?</b></summary>
+<br>
+
+**Saved** means the extension already downloaded it, even if you deleted the file since. Tick it again, or uncheck **Skip those already downloaded**. If the first PDF is still there, it is kept and the new one gets `(1)` in its name.
+
+</details>
+
+<details>
+<summary><b>Can I use several eBay accounts?</b></summary>
+<br>
+
+Yes. Their statements go to the same folders but never replace each other: each name ends with the eBay identifier of the statement. `report.txt` only covers the last run.
+
+</details>
+
+<details>
+<summary><b>Can I run two downloads at once?</b></summary>
+<br>
+
+No, one at a time, even with several eBay tabs open.
+
+</details>
+
+---
+
+<a id="code"></a>
+
+## 🛠️ Under the hood
+
+Plain HTML, CSS and JavaScript, with no runtime dependency.
 
 ```bash
 python3 scripts/build.py          # creates dist/
@@ -78,6 +181,12 @@ python3 tests/e2e.py              # full runs on a fake page (Playwright)
 
 Internals, settings and releases: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
+Found a bug or have an idea? [Open an issue](https://github.com/kiyomasanaki/eBay-financial-statements/issues).
+
 ---
 
-Independent project, neither affiliated with nor endorsed by eBay. Check eBay's terms of use before using it. [MIT](LICENSE) license. Font: Figtree, under the [SIL Open Font License](src/panel/fonts/OFL-figtree.txt).
+<p align="center">
+  <img src="icons/128.png" alt="" width="56"><br>
+  <sub>Independent project, neither affiliated with nor endorsed by eBay. Check eBay's terms of use before using it.<br>
+  <a href="LICENSE">MIT license</a> · Figtree font under the <a href="src/panel/fonts/OFL-figtree.txt">SIL Open Font License</a></sub>
+</p>
