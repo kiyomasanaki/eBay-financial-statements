@@ -6,10 +6,10 @@
 
 Download all your eBay.fr financial statements as PDFs, in one click.
 
-![Chrome 116+](https://img.shields.io/badge/Chrome-116%2B-0f6b57)
-![Firefox 140+](https://img.shields.io/badge/Firefox-140%2B-0f6b57)
-![Manifest V3](https://img.shields.io/badge/Manifest-V3-0f6b57)
-[![MIT License](https://img.shields.io/badge/License-MIT-0f6b57)](LICENSE)
+![Chrome 116+](https://img.shields.io/badge/Chrome-116%2B-007bff)
+![Firefox 140+](https://img.shields.io/badge/Firefox-140%2B-007bff)
+![Manifest V3](https://img.shields.io/badge/Manifest-V3-007bff)
+[![MIT License](https://img.shields.io/badge/License-MIT-007bff)](LICENSE)
 
 </div>
 
