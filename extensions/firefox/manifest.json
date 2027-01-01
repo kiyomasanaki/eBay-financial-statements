@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Financial Statements for eBay",
   "short_name": "eBay Statements",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Download all your eBay.fr financial statements as PDFs in one click, sorted by month. Unofficial extension.",
   "icons": {
     "16": "icons/16.png",
@@ -15,6 +15,9 @@
   "permissions": [
     "downloads",
     "storage"
+  ],
+  "host_permissions": [
+    "https://www.ebay.fr/*"
   ],
   "content_scripts": [
     {
@@ -33,6 +36,16 @@
     "scripts": [
       "src/background.js"
     ]
+  },
+  "sidebar_action": {
+    "default_panel": "src/panel/panel.html",
+    "default_title": "Financial Statements for eBay",
+    "default_icon": {
+      "16": "icons/16.png",
+      "48": "icons/48.png",
+      "128": "icons/128.png"
+    },
+    "open_at_install": false
   },
   "browser_specific_settings": {
     "gecko": {

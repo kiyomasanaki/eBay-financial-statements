@@ -15,10 +15,11 @@ Download all your eBay.fr financial statements as PDFs, in one click.
 
 ## ✨ What it does
 
-- **Everything at once**: summary and detailed statements, sorted by type and named by month.
+- **Side panel**: opens next to the eBay page and lists every statement by year and month, in light or dark.
+- **Pick exactly what you need**: everything, a period, a year, or single files. Summary and detailed PDFs, sorted by type and named by month.
 - **Older statements included**: it asks eBay for those that are not ready, waits, then downloads them.
 - **Resumes**: it skips statements you already downloaded.
-- **Careful**: if eBay asks for a verification or refuses a request, it stops.
+- **Careful**: if eBay asks for a verification or refuses a request, it stops. If the list cannot be read in full, it says so.
 
 ```
 Downloads/ebay-statements/
@@ -51,13 +52,15 @@ Firefox removes the extension on restart because it is not signed by Mozilla.
 
 ## 🚀 Use
 
-1. Sign in to eBay, then click the extension icon.
-2. Choose the period and the statement types, then click **Download all**.
-3. Keep the tab open until the end.
+1. Click the extension icon. The side panel opens and shows your eBay statements page. Sign in if eBay asks.
+2. Tick the statements you want. The period, the **Summary** and **Detailed** columns and the year boxes tick several at once.
+3. Click **Download**, and keep the eBay tab open until the end. You can close the panel.
+
+One download runs at a time. If the eBay tab is closed or reloaded, the panel says **Interrupted**: reopen the page to continue with what is left.
 
 💡 Does the browser ask where to save each file? Turn that option off in its download settings.
 
-💡 Deleted some PDFs and want them back? Uncheck **Skip those already downloaded**.
+💡 **Saved** means already downloaded by the extension. Deleted some PDFs and want them back? Tick them again, or uncheck **Skip those already downloaded**.
 
 ## ⚠️ Limits
 
@@ -70,11 +73,11 @@ Firefox removes the extension on restart because it is not signed by Mozilla.
 ```bash
 python3 scripts/build.py          # creates dist/
 node --test tests/core.test.js    # unit tests
-python3 tests/e2e.py              # full run on a fake page (Playwright)
+python3 tests/e2e.py              # full runs on a fake page (Playwright)
 ```
 
 Internals, settings and releases: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ---
 
-Independent project, neither affiliated with nor endorsed by eBay. Check eBay's terms of use before using it. [MIT](LICENSE) license.
+Independent project, neither affiliated with nor endorsed by eBay. Check eBay's terms of use before using it. [MIT](LICENSE) license. Font: Oxanium, under the [SIL Open Font License](src/panel/fonts/OFL.txt).

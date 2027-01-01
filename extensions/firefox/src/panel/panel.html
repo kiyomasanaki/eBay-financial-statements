@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Financial Statements for eBay</title>
+<link rel="stylesheet" href="panel.css">
+</head>
+<body>
+<header>
+  <h1 class="glitch">Financial statements</h1>
+  <button id="refresh" class="quiet" type="button">Refresh</button>
+</header>
+
+<main>
+  <div id="notice" role="status" hidden>
+    <p id="notice-text"></p>
+    <button id="notice-action" class="quiet" type="button" hidden></button>
+  </div>
+
+  <div id="empty" role="status">
+    <p id="empty-text">Connecting to eBay...</p>
+    <button id="empty-action" class="quiet" type="button" hidden></button>
+  </div>
+
+  <div id="content" hidden>
+    <div id="options">
+      <label class="field" for="period">Period
+        <select id="period">
+          <option value="0">All statements</option>
+          <option value="12">Last 12 statements</option>
+          <option value="2">Last 2 statements (trial)</option>
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="skip" checked>Skip those already downloaded</label>
+    </div>
+    <table>
+      <caption class="sr">Statements by month</caption>
+      <thead>
+        <tr>
+          <th scope="col"><span class="sr">Month</span></th>
+          <th scope="col"><label class="check"><input type="checkbox" id="all-summary">Summary</label></th>
+          <th scope="col"><label class="check"><input type="checkbox" id="all-full">Detailed</label></th>
+        </tr>
+      </thead>
+    </table>
+  </div>
+</main>
+
+<footer id="footer" hidden>
+  <div id="progress" hidden>
+    <div class="line"><span id="step" role="status"></span><span id="count"></span></div>
+    <div id="bar" role="progressbar" aria-label="Statements saved" aria-valuemin="0"></div>
+    <p id="hint">Keep the eBay tab open. You can close this panel.</p>
+  </div>
+  <button id="go" type="button"><span></span></button>
+  <button id="stop" type="button" hidden>Stop</button>
+</footer>
+
+<script src="../core.js"></script>
+<script src="panel.js"></script>
+</body>
+</html>

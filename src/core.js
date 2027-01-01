@@ -50,6 +50,69 @@
     return { rows: m.reportDataRows.map(parseRow), next: m.paginationModel?.next?.action?.params || null };
   }
 
+  // Adds one page to the list and returns the next offset, or null at the real end.
+  // Anything that would silently shorten the list throws instead.
+  function addPage(all, page, offset) {
+    const before = all.size;
+    page.rows.forEach((r, i) => {
+      if (r.id) all.set(r.id, { ...r, offset });
+      else all.set(`none-${offset + i}`, { ...r, id: `none-${offset + i}`, noId: true, offset, summary: { state: 'absent' }, full: { state: 'absent' } });
+    });
+    if (!page.next) {
+      if (all.size && [...all.values()].every((r) => r.noId)) throw new Error('No statement has an identifier: eBay may have changed its page');
+      return null;
+    }
+    const next = Number(page.next.offset ?? NaN);
+    if (all.size === before || !Number.isFinite(next)) throw new Error('The statement list is incomplete: eBay announced another page but it could not be followed');
+    return next;
+  }
+
+  // Field names only, never their values: safe to share.
+  const diagnose = (data, where) => ({
+    ...where,
+    keys: Object.keys(data || {}),
+    modules: Object.keys(data?.modules || {}),
+    rowsIsArray: Array.isArray(data?.modules?.reportDataRows)
+  });
+
+  const key = (id, type) => `${id}|${type}`;
+
+  function byYear(rows) {
+    const years = new Map();
+    for (const r of rows) {
+      const y = r.month ? r.month.slice(0, 4) : '';
+      if (!years.has(y)) years.set(y, []);
+      years.get(y).push(r);
+    }
+    return [...years].map(([year, list]) => ({ year, rows: list })).sort((a, b) => b.year.localeCompare(a.year));
+  }
+
+  // What the shortcuts (period, types, skip) tick in the list.
+  function selection(rows, done, opts) {
+    const keys = new Set();
+    for (const r of opts.limit ? rows.slice(0, opts.limit) : rows) {
+      for (const type of ['summary', 'full']) {
+        if (opts[type] && r[type].state !== 'absent' && !(opts.onlyNew && done.has(key(r.id, type)))) keys.add(key(r.id, type));
+      }
+    }
+    return keys;
+  }
+
+  function missingMonths(list) {
+    const months = [...new Set(list.filter(Boolean))].sort();
+    const gaps = [];
+    for (let i = 1; i < months.length; i++) {
+      let [y, m] = months[i - 1].split('-').map(Number);
+      for (;;) {
+        m++; if (m > 12) { m = 1; y++; }
+        const k = `${y}-${String(m).padStart(2, '0')}`;
+        if (k >= months[i]) break;
+        gaps.push(k);
+      }
+    }
+    return gaps;
+  }
+
   // One name per statement; extra statements for the same month get _2, _3...
   function assignNames(rows) {
     const seen = {};
@@ -68,7 +131,7 @@
 
   const isPdf = (bytes) => bytes.length > 4 && String.fromCharCode(...bytes.slice(0, 5)) === '%PDF-';
 
-  const api = { ROOT, toMonth, parseRow, parsePage, assignNames, pathFor, query, isPdf };
+  const api = { ROOT, toMonth, parseRow, parsePage, addPage, diagnose, key, byYear, selection, missingMonths, assignNames, pathFor, query, isPdf };
   globalThis.RFE_CORE = api;
   if (typeof module !== 'undefined') module.exports = api;
 })();

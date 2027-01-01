@@ -17,3 +17,56 @@ test('PDF detection', () => {
   assert.ok(c.isPdf(new TextEncoder().encode('%PDF-1.4')));
   assert.ok(!c.isPdf(new TextEncoder().encode('<html>')));
 });
+
+const row = (id, month, summary = 'ready', full = 'request') => ({ id, month, stem: month, summary: { state: summary }, full: { state: full } });
+const page = (rows, next = null) => ({ rows, next });
+
+test('list pages: next offset, then end', () => {
+  const all = new Map();
+  assert.equal(c.addPage(all, page([row('a', '2025-02')], { offset: '30' }), 0), 30);
+  assert.equal(c.addPage(all, page([row('b', '2025-01')]), 30), null);
+  assert.deepEqual([...all.keys()], ['a', 'b']);
+  assert.equal(all.get('b').offset, 30);
+});
+test('an announced next page without new statements is an error, not an end', () => {
+  const all = new Map();
+  c.addPage(all, page([row('a', '2025-02')], { offset: 30 }), 0);
+  assert.throws(() => c.addPage(all, page([row('a', '2025-02')], { offset: 60 }), 30), /incomplete/);
+  assert.throws(() => c.addPage(all, page([], { offset: 60 }), 30), /incomplete/);
+  assert.throws(() => c.addPage(new Map(), page([row('a', '2025-02')], {}), 0), /incomplete/);
+});
+test('a statement without an identifier stays in the list, not downloadable', () => {
+  const all = new Map();
+  c.addPage(all, page([row('a', '2025-02'), row(null, '2025-01', 'pending', 'pending')]), 0);
+  assert.equal(all.size, 2);
+  const lost = [...all.values()][1];
+  assert.deepEqual([lost.summary.state, lost.full.state, lost.noId], ['absent', 'absent', true]);
+});
+test('a list where no statement has an identifier is an error', () => {
+  assert.throws(() => c.addPage(new Map(), page([row(null, '2025-01')]), 0), /identifier/);
+});
+test('unreadable page', () => {
+  assert.equal(c.parsePage({ modules: { other: 1 } }), null);
+  assert.equal(c.parsePage(null), null);
+});
+test('diagnostic holds field names only', () => {
+  const d = c.diagnose({ modules: { banner: { text: 'private' } }, error: 'private' }, { status: 200, page: 2, offset: 30 });
+  assert.deepEqual(d, { status: 200, page: 2, offset: 30, keys: ['modules', 'error'], modules: ['banner'], rowsIsArray: false });
+  assert.ok(!JSON.stringify(d).includes('private'));
+  assert.deepEqual(c.diagnose(null, { status: 200, page: 1, offset: 0 }).keys, []);
+});
+test('years, newest first, unknown months last', () => {
+  const y = c.byYear([row('x', null), row('a', '2024-12'), row('b', '2025-01'), row('c', '2025-02')]);
+  assert.deepEqual(y.map((g) => [g.year, g.rows.length]), [['2025', 2], ['2024', 1], ['', 1]]);
+});
+test('default selection: period, types, already saved, not offered', () => {
+  const rows = [row('a', '2025-03'), row('b', '2025-02', 'absent'), row('c', '2025-01')];
+  const all = { limit: 0, summary: true, full: true, onlyNew: true };
+  assert.deepEqual([...c.selection(rows, new Set(['a|summary']), all)], ['a|full', 'b|full', 'c|summary', 'c|full']);
+  assert.equal(c.selection(rows, new Set(['a|summary']), { ...all, onlyNew: false }).size, 5);
+  assert.deepEqual([...c.selection(rows, new Set(), { ...all, limit: 1, full: false })], ['a|summary']);
+});
+test('missing months across years', () => {
+  assert.deepEqual(c.missingMonths(['2025-02', '2024-11', null, '2025-02']), ['2024-12', '2025-01']);
+  assert.deepEqual(c.missingMonths([]), []);
+});

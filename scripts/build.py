@@ -5,8 +5,12 @@ dist = root / 'dist'
 shutil.rmtree(dist, ignore_errors=True)
 base = json.loads((root / 'manifest.base.json').read_text('utf8'))
 extra = {
-    'chrome': {'minimum_chrome_version': '116', 'background': {'service_worker': 'src/background.js'}},
-    'firefox': {'background': {'scripts': ['src/background.js']}, 'browser_specific_settings': {'gecko': {
+    'chrome': {'minimum_chrome_version': '116', 'permissions': base['permissions'] + ['sidePanel'],
+               'side_panel': {'default_path': 'src/panel/panel.html'}, 'background': {'service_worker': 'src/background.js'}},
+    'firefox': {'background': {'scripts': ['src/background.js']},
+                'sidebar_action': {'default_panel': 'src/panel/panel.html', 'default_title': base['name'],
+                                   'default_icon': base['icons'], 'open_at_install': False},
+                'browser_specific_settings': {'gecko': {
         'id': 'ebay-financial-statements@kiyomasanaki', 'strict_min_version': '140.0',
         'data_collection_permissions': {'required': ['none']}}}},
 }
