@@ -1,7 +1,22 @@
 // Pure functions: list parsing, dates, file names. Tested in tests/core.test.js.
 (() => {
-  // French month names as shown by eBay.fr, without accents
-  const MONTHS = ['janv', 'fevr', 'mars', 'avr', 'mai', 'juin', 'juil', 'aout', 'sept', 'oct', 'nov', 'dec'];
+  // Month names on the eBay sites supported, short and long, lowercase, without accents or dots:
+  // French, English, German, Italian, Spanish, Dutch, Polish (both forms). Only exact names count.
+  const MONTHS = [
+    'jan janv janvier january januar janner gen gennaio ene enero januari sty styczen stycznia',
+    'feb fev fevr fevrier february februar febbraio febrero februari lut luty lutego',
+    'mar mars march marz mrz marzo mrt maart marzec marca',
+    'apr avr avril april aprile abr abril kwi kwiecien kwietnia',
+    'may mai mag maggio mayo mei maj maja',
+    'jun juin june juni giu giugno junio cze czerwiec czerwca',
+    'jul juil juill juillet july juli lug luglio julio lip lipiec lipca',
+    'aug aout august ago agosto augustus sie sierpien sierpnia',
+    'sep sept septembre september set sett settembre septiembre setiembre wrz wrzesien wrzesnia',
+    'oct octobre october okt oktober ott ottobre octubre paz pazdziernik pazdziernika',
+    'nov novembre november noviembre lis listopad listopada',
+    'dec decembre december dez dezember dic dicembre diciembre gru grudzien grudnia'
+  ];
+  const MONTH_OF = new Map(MONTHS.flatMap((names, i) => names.split(' ').map((name) => [name, i + 1])));
   const ROOT = 'ebay-statements';
   const TYPES = {
     summary: { folder: 'summary', suffix: 'summary' },
@@ -10,15 +25,34 @@
 
   const plain = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
-  // eBay.fr text such as "01 nov. 2026 - 30 nov. 2026" -> "2026-11"
+  const yearMonth = (year, month) => (month >= 1 && month <= 12 ? `${year}-${String(month).padStart(2, '0')}` : null);
+
+  // "01 nov. 2026 - 30 nov. 2026", "Nov 1 - 30, 2026", "1 de noviembre de 2026", "2026 Nov", "2026\u5e7411\u67081\u65e5" -> "2026-11"
   function toMonth(text) {
-    const re = /([a-z]{3,})\.?\s+(\d{4})/g;
-    let m;
-    while ((m = re.exec(plain(text)))) {
-      const i = MONTHS.findIndex((x) => m[1].startsWith(x));
-      if (i >= 0) return `${m[2]}-${String(i + 1).padStart(2, '0')}`;
+    const s = plain(text);
+    for (const [, name, year] of s.matchAll(/(?<!\p{L})([a-z]{3,})[.,]?\s+(?:\d{1,2}(?:\s*[-\u2013]\s*\d{1,2})?,?\s+|del?\s+)?(\d{4})(?!\d)/gu)) {
+      if (MONTH_OF.has(name)) return yearMonth(year, MONTH_OF.get(name));
     }
-    return null;
+    for (const [, year, name] of s.matchAll(/(?<!\d)(\d{4})\s+([a-z]{3,})(?!\p{L})/gu)) {
+      if (MONTH_OF.has(name)) return yearMonth(year, MONTH_OF.get(name));
+    }
+    const chinese = s.match(/(\d{4})\s*\u5e74\s*(\d{1,2})\s*\u6708/);
+    return chinese ? yearMonth(chinese[1], Number(chinese[2])) : figuresToMonth(s);
+  }
+
+  // Dates in figures. 01/11/2026 is November or January depending on the country: only a day above 12,
+  // usually the end of the period, tells which. Without one, null rather than a guess.
+  function figuresToMonth(s) {
+    const iso = s.match(/(?<!\d)(\d{4})([-/.])(\d{1,2})\2(\d{1,2})(?!\d)/);
+    if (iso) return yearMonth(iso[1], Number(iso[3]));
+    const dates = [...s.matchAll(/(?<!\d)(\d{1,2})([-/.])(\d{1,2})\2(\d{4})(?!\d)/g)].map((m) => [Number(m[1]), Number(m[3]), m[4]]);
+    if (!dates.length || dates.some(([a, b]) => Math.max(a, b) > 31 || Math.min(a, b) < 1)) return null;
+    const dayFirst = dates.some(([a]) => a > 12);
+    const monthFirst = dates.some(([, b]) => b > 12);
+    const [a, b, year] = dates[0];
+    if (dayFirst && monthFirst) return null;
+    if (dayFirst || a === b) return yearMonth(year, b);
+    return monthFirst ? yearMonth(year, a) : null;
   }
 
   const cellText = (cell) => (cell?.label?.textSpans || []).map((s) => s.text).join(' ');
