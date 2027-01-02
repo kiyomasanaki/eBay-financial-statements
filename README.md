@@ -2,7 +2,7 @@
 
 <img src=".github/readme/banner.webp" alt="Financial Statements for eBay: every statement, saved as PDF" width="100%">
 
-<h3>All your eBay.fr statements. One click. Sorted PDFs.</h3>
+<h3>All your eBay statements. One click. Sorted PDFs.</h3>
 
 A browser extension that downloads your **eBay financial statements** and names them by month.<br />No password to type. Nothing sent to third parties.
 
@@ -126,10 +126,22 @@ Get the archive for your browser from the [latest release](https://github.com/ki
 ## 💬 FAQ
 
 <details>
-<summary><b>Does it work outside eBay.fr?</b></summary>
+<summary><b>Which eBay sites does it support?</b></summary>
 <br>
 
-No, eBay.fr only. The extension relies on internal eBay addresses, which can change without notice.
+The 20 sites that have a statements page: Australia, Austria, Belgium (French and Dutch), Canada (English and French), France, Germany, Hong Kong, India, Ireland, Italy, Malaysia, Netherlands, Poland, Singapore, Spain, Switzerland, United Kingdom and United States.
+
+Only eBay.fr has been tried with a real account so far. If a month shows as "Unknown date" on your site, the PDF can still be downloaded: please [open an issue](https://github.com/kiyomasanaki/eBay-financial-statements/issues) with the date as eBay writes it.
+
+The extension relies on internal eBay addresses, which can change without notice.
+
+</details>
+
+<details>
+<summary><b>Which site opens when I click the icon?</b></summary>
+<br>
+
+The eBay site of the current tab. From any other page, the statements page already open, or else the eBay site you used last.
 
 </details>
 
@@ -161,7 +173,7 @@ Yes. Their statements go to the same folders but never replace each other: each 
 <summary><b>Can I run two downloads at once?</b></summary>
 <br>
 
-No, one at a time, even with several eBay tabs open.
+No, one at a time, even with several eBay tabs or several eBay sites open.
 
 </details>
 
