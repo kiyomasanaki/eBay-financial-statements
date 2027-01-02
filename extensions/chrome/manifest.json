@@ -3,7 +3,7 @@
   "name": "Financial Statements for eBay",
   "short_name": "eBay Statements",
   "version": "0.7.1",
-  "description": "Download all your eBay.fr financial statements as PDFs in one click, sorted by month. Unofficial extension.",
+  "description": "Download all your eBay financial statements as PDFs in one click, sorted by month. Unofficial extension.",
   "icons": {
     "16": "icons/16.png",
     "48": "icons/48.png",
@@ -18,12 +18,50 @@
     "sidePanel"
   ],
   "host_permissions": [
-    "https://www.ebay.fr/*"
+    "https://www.ebay.com/*",
+    "https://www.ebay.co.uk/*",
+    "https://www.ebay.de/*",
+    "https://www.ebay.fr/*",
+    "https://www.ebay.it/*",
+    "https://www.ebay.es/*",
+    "https://www.ebay.at/*",
+    "https://www.ebay.ch/*",
+    "https://www.ebay.nl/*",
+    "https://www.ebay.pl/*",
+    "https://www.ebay.ie/*",
+    "https://www.ebay.ca/*",
+    "https://www.ebay.com.au/*",
+    "https://www.ebay.com.hk/*",
+    "https://www.ebay.com.sg/*",
+    "https://www.ebay.com.my/*",
+    "https://www.ebay.in/*",
+    "https://www.befr.ebay.be/*",
+    "https://www.benl.ebay.be/*",
+    "https://www.cafr.ebay.ca/*"
   ],
   "content_scripts": [
     {
       "matches": [
-        "https://www.ebay.fr/mes/transaction-reports*"
+        "https://www.ebay.com/mes/transaction-reports*",
+        "https://www.ebay.co.uk/mes/transaction-reports*",
+        "https://www.ebay.de/mes/transaction-reports*",
+        "https://www.ebay.fr/mes/transaction-reports*",
+        "https://www.ebay.it/mes/transaction-reports*",
+        "https://www.ebay.es/mes/transaction-reports*",
+        "https://www.ebay.at/mes/transaction-reports*",
+        "https://www.ebay.ch/mes/transaction-reports*",
+        "https://www.ebay.nl/mes/transaction-reports*",
+        "https://www.ebay.pl/mes/transaction-reports*",
+        "https://www.ebay.ie/mes/transaction-reports*",
+        "https://www.ebay.ca/mes/transaction-reports*",
+        "https://www.ebay.com.au/mes/transaction-reports*",
+        "https://www.ebay.com.hk/mes/transaction-reports*",
+        "https://www.ebay.com.sg/mes/transaction-reports*",
+        "https://www.ebay.com.my/mes/transaction-reports*",
+        "https://www.ebay.in/mes/transaction-reports*",
+        "https://www.befr.ebay.be/mes/transaction-reports*",
+        "https://www.benl.ebay.be/mes/transaction-reports*",
+        "https://www.cafr.ebay.ca/mes/transaction-reports*"
       ],
       "js": [
         "src/config.js",

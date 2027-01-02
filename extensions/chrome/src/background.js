@@ -1,8 +1,9 @@
 // Opens the side panel and the eBay page, saves files to Downloads/ebay-statements/,
 // and keeps the working eBay tab from being discarded.
 const api = globalThis.browser ?? globalThis.chrome;
-const PAGE = 'https://www.ebay.fr/mes/transaction-reports?q=statement';
-const PAGE_MATCH = 'https://www.ebay.fr/mes/transaction-reports*';
+const PAGE = '/mes/transaction-reports?q=statement';
+const PAGE_MATCH = api.runtime.getManifest().content_scripts[0].matches; // the manifest holds the only list of sites
+const SITES = PAGE_MATCH.map((match) => new URL(match).origin);
 const SAFE_PATH = /^ebay-statements\/(?:(?:summary|detailed)\/[\w-]+\.pdf|report\.txt)$/;
 
 api.action.onClicked.addListener((tab) => {
@@ -12,11 +13,31 @@ api.action.onClicked.addListener((tab) => {
   showPage(tab.windowId).catch((e) => console.error(e));
 });
 
+const siteOf = (url) => SITES.find((site) => url?.startsWith(`${site}/`)) || null;
+
+// The eBay site of the active tab first, then a statements page already open, then the usual site.
 async function showPage(windowId) {
-  const tabs = await api.tabs.query({ windowId, url: PAGE_MATCH });
+  const [active] = await api.tabs.query({ windowId, active: true });
+  const here = siteOf(active?.url);
+  const tabs = (await api.tabs.query({ windowId, url: PAGE_MATCH })).filter((t) => !here || siteOf(t.url) === here);
   const tab = tabs.find((t) => t.active) || tabs[0];
   if (tab) await api.tabs.update(tab.id, { active: true });
-  else await api.tabs.create({ windowId, url: PAGE });
+  else await api.tabs.create({ windowId, url: (here || await usualSite()) + PAGE });
+}
+
+async function usualSite() {
+  const { site, done } = await api.storage.local.get(['site', 'done']);
+  if (SITES.includes(site)) return site;
+  if (done) return 'https://www.ebay.fr';      // used before the other sites were supported
+  return siteForLanguage(navigator.language);
+}
+
+// "en-GB" -> ebay.co.uk, "nl-BE" -> benl.ebay.be, "de" -> ebay.de, anything else -> ebay.com
+function siteForLanguage(tag) {
+  const [language, ...rest] = tag.toLowerCase().split('-');
+  const region = rest.at(-1) || (/^(?:fr|de|it|es|nl|pl)$/.test(language) ? language : '');
+  const sites = region ? SITES.filter((site) => site.endsWith(`.${region === 'gb' ? 'uk' : region}`)) : [];
+  return sites.find((site) => site.includes(`.${region}${language}.`)) || sites[0] || 'https://www.ebay.com';
 }
 
 // ---------- Working tab ----------
@@ -122,13 +143,16 @@ const HANDLERS = {
   'job-begin': (_msg, tabId) => jobBegin(tabId),
   'job-end': (_msg, tabId) => inOrder(() => jobEnd(tabId)),
   // A page that has just loaded cannot be working: an open record means the job died with the old page.
-  hello: (_msg, tabId) => inOrder(() => jobLost(tabId)),
+  hello: async (_msg, tabId, url) => {
+    await inOrder(() => jobLost(tabId));
+    if (siteOf(url)) await api.storage.local.set({ site: siteOf(url) });
+  },
   'show-page': (msg) => showPage(msg.windowId)
 };
 
 api.runtime.onMessage.addListener((msg, sender, reply) => {
   const handler = HANDLERS[msg?.type];
   if (!handler) return false;
-  handler(msg, sender.tab?.id).then((r) => reply(r ?? { ok: true }), (e) => reply({ ok: false, error: e.message }));
+  handler(msg, sender.tab?.id, sender.url).then((r) => reply(r ?? { ok: true }), (e) => reply({ ok: false, error: e.message }));
   return true;
 });

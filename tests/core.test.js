@@ -125,3 +125,11 @@ test('missing months across years', () => {
   assert.deepEqual(c.missingMonths(['2025-02', '2024-11', null, '2025-02']), ['2024-12', '2025-01']);
   assert.deepEqual(c.missingMonths([]), []);
 });
+test('manifest: the same 20 eBay sites for the permissions and the script', () => {
+  const m = require('../manifest.base.json');
+  const hosts = (list, path) => list.map((x) => { assert.ok(x.endsWith(path), x); return new URL(x).hostname; });
+  const sites = hosts(m.host_permissions, '/*');
+  assert.deepEqual(hosts(m.content_scripts[0].matches, '/mes/transaction-reports*'), sites);
+  assert.equal(new Set(sites).size, 20);
+  assert.ok(sites.every((h) => /^www\.(?:(?:befr|benl|cafr)\.)?ebay\.[a-z.]+$/.test(h)));
+});

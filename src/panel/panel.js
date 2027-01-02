@@ -2,7 +2,7 @@
 (() => {
   const api = globalThis.browser ?? globalThis.chrome;
   const core = globalThis.RFE_CORE;
-  const PAGE_MATCH = 'https://www.ebay.fr/mes/transaction-reports*';
+  const PAGE_MATCH = api.runtime.getManifest().content_scripts[0].matches;
   const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
   const TYPES = ['summary', 'full'];
   const $ = (id) => document.getElementById(id);
@@ -60,6 +60,22 @@
       else if (retry) setTimeout(() => { if (!connected) connect(false); }, 1200);
       else place = tab.status === 'loading' ? 'connecting' : 'reload', render();
     });
+  }
+
+  // Shows the statements page the user switches to, unless a download is running in the current one.
+  async function follow() {
+    const [tab] = await api.tabs.query({ windowId, active: true, url: PAGE_MATCH });
+    if (!tab || tab.id === tabId || running()) return;
+    const old = port;
+    port = null;
+    connected = busy = false;
+    state = null;
+    shape = '';
+    tabId = tab.id;
+    place = 'connecting';
+    old?.disconnect();
+    render();
+    connect();
   }
 
   function receive(msg) {
@@ -346,9 +362,10 @@
   });
 
   api.runtime.onMessage.addListener((msg, sender) => {
-    if (msg?.type === 'hello' && sender.tab?.windowId === windowId && !connected) connect();
+    if (msg?.type === 'hello' && sender.tab?.windowId === windowId) { if (connected) follow(); else connect(); }
     return false;
   });
+  api.tabs.onActivated.addListener((info) => { if (info.windowId === windowId) follow(); });
   api.tabs.onRemoved.addListener((id) => { if (id === tabId) { tabId = null; if (!connected) connect(); } });
   api.storage.onChanged.addListener(async (changes, area) => {
     if (area === 'local' && changes.done) {
