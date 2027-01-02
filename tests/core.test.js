@@ -8,6 +8,35 @@ test('all French months shown by eBay.fr', () => {
   });
   assert.equal(c.toMonth('???'), null);
 });
+const LOCALES = ['fr-FR', 'fr-CA', 'fr-BE', 'en-US', 'en-GB', 'en-AU', 'en-CA', 'en-IN', 'de-DE', 'de-AT', 'de-CH', 'it-IT', 'es-ES', 'nl-NL', 'nl-BE', 'pl-PL', 'zh-HK'];
+const key2025 = (i) => `2025-${String(i + 1).padStart(2, '0')}`;
+test('every month of every language, short and long, with and without a day', () => {
+  for (const locale of LOCALES) for (const month of ['short', 'long']) for (const day of ['numeric', undefined]) for (let i = 0; i < 12; i++) {
+    const f = new Intl.DateTimeFormat(locale, { day, month, year: 'numeric', timeZone: 'UTC' });
+    const from = f.format(Date.UTC(2025, i, 1)), to = f.format(Date.UTC(2025, i, 28));
+    assert.equal(c.toMonth(`${from} - ${to}`), key2025(i), `${locale}: ${from} - ${to}`);
+  }
+});
+test('every order of day, month and year', () => {
+  for (const text of ['01 nov. 2026 - 30 nov. 2026', '1. Nov. 2026', 'Nov 1, 2026 - Nov 30, 2026', 'Nov 1 - Nov 30, 2026', 'Nov 1 - 30, 2026', 'Nov 1 \u2013 30, 2026',
+    '1 - 30 Nov 2026', '1 de noviembre de 2026', '2026 Nov', '2026 listopad', 'listopad 2026', '30 listopada 2026', 'NOVEMBER 2026', '2026\u5e7411\u67081\u65e5', 'Nov\u00a01,\u00a02026']) {
+    assert.equal(c.toMonth(text), '2026-11', text);
+  }
+});
+test('only exact month names count, never a word that starts like one', () => {
+  for (const text of ['Abrechnung 2026', 'Settlement 2026', 'D\u00e9compte 2026', 'Lista 2026', 'Marketplace 2026', 'General 2026', '2026 Settlement', 'Novem 2026', '', null]) {
+    assert.equal(c.toMonth(text), null, String(text));
+  }
+  assert.equal(c.toMonth('Settlement 2026, 1 Nov 2026'), '2026-11');
+});
+test('dates in figures: the day above 12 gives the order, otherwise no guess', () => {
+  for (const text of ['2026-11-01', '2026/11/01 - 2026/11/30', '01/11/2026 - 30/11/2026', '11/01/2026 - 11/30/2026', '01.11.2026 - 30.11.2026', '1-11-2026 - 30-11-2026', '30-11-2026', '11/11/2026']) {
+    assert.equal(c.toMonth(text), '2026-11', text);
+  }
+  for (const text of ['01/11/2026', '1-11-2026', '01.11.2026', '01/11/2026 - 05/11/2026', '30/11/2026 - 11/30/2026', '2026-13-01', '31/13/2026', '40/11/2026', '01/11/26']) {
+    assert.equal(c.toMonth(text), null, text);
+  }
+});
 test('duplicate months and paths', () => {
   const r = c.assignNames([{ id: 'a1', month: '2025-01' }, { id: 'b2', month: '2025-01' }, { id: 'x/y:' + 'z'.repeat(60), month: null }]);
   assert.deepEqual(r.map((x) => x.stem), ['2025-01', '2025-01_2', 'unknown-month']);
@@ -95,4 +124,12 @@ test('periods: last full month, one year, all', () => {
 test('missing months across years', () => {
   assert.deepEqual(c.missingMonths(['2025-02', '2024-11', null, '2025-02']), ['2024-12', '2025-01']);
   assert.deepEqual(c.missingMonths([]), []);
+});
+test('manifest: the same 20 eBay sites for the permissions and the script', () => {
+  const m = require('../manifest.base.json');
+  const hosts = (list, path) => list.map((x) => { assert.ok(x.endsWith(path), x); return new URL(x).hostname; });
+  const sites = hosts(m.host_permissions, '/*');
+  assert.deepEqual(hosts(m.content_scripts[0].matches, '/mes/transaction-reports*'), sites);
+  assert.equal(new Set(sites).size, 20);
+  assert.ok(sites.every((h) => /^www\.(?:(?:befr|benl|cafr)\.)?ebay\.[a-z.]+$/.test(h)));
 });

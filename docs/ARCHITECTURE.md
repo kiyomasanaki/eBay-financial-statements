@@ -11,9 +11,9 @@ JavaScript with no dependency and no compile step, Manifest V3, one code base fo
 | [`src/config.js`](../src/config.js) | Pacing settings: pauses, timeouts, number of attempts |
 | [`src/core.js`](../src/core.js) | Pure functions: eBay response parsing, list checks, selection, months, file names |
 | [`src/content.js`](../src/content.js) | Engine running in the eBay page: requests, main flow, report. Adds nothing to the page |
-| [`src/background.js`](../src/background.js) | Icon click, saving files to disk, protection of the working tab |
+| [`src/background.js`](../src/background.js) | Icon click, site to open, saving files to disk, lock and protection of the working tab |
 | [`src/panel/`](../src/panel) | Side panel: HTML, CSS, scripts and font. `theme.js` picks light or dark |
-| [`manifest.base.json`](../manifest.base.json) | Shared manifest, and version number |
+| [`manifest.base.json`](../manifest.base.json) | Shared manifest, version number, and the only list of eBay sites |
 | [`scripts/build.py`](../scripts/build.py) | Adds browser-specific keys, creates `dist/` and the archives |
 | [`tests/core.test.js`](../tests/core.test.js) | Unit tests for `core.js` |
 | [`tests/e2e.py`](../tests/e2e.py) | Full runs in Chromium on a fake eBay page |
@@ -37,7 +37,7 @@ Chrome uses `side_panel`, Firefox `sidebar_action`: `build.py` adds the right ke
 
 ## Messages
 
-The panel connects to the eBay tab of its own window with `tabs.connect`.
+The panel connects to the eBay tab of its own window with `tabs.connect`. When the user switches to another statements tab, it follows, unless a download is running.
 
 | From, to | Messages |
 |---|---|
@@ -58,15 +58,28 @@ The state lives in the page. Closing the panel stops nothing, and a new panel re
 5. `prepareAndDownload()` handles the others: at most `prepareWindow` pending requests, list read again every `pollMs`, download as soon as a statement is ready.
 6. `report.txt` is written, even after a stop. It covers this run only. It is not written if the eBay tab is lost.
 
+### eBay sites
+
+The sites are listed in `manifest.base.json`, in `host_permissions` and in `content_scripts`. Match patterns do not accept `ebay.*`, so each site is written out. `background.js` and `panel.js` read the list from the manifest. To add a site, add it to both keys and check that its `/mes/transaction-reports` page exists: `www.ebay.be`, `.ph`, `.vn`, `.com.mx` and `.com.tw` have none.
+
+`showPage()` opens the site of the active tab, then a statements page already open in the window, then `usualSite()`: the last site used, eBay.fr when statements were saved before other sites were supported, or the site matching the browser language.
+
 ### One job at a time
 
-`start()` runs inside `navigator.locks.request('rfe-job', { ifAvailable: true })`. The lock is shared by all `www.ebay.fr` tabs and windows of the profile, and the browser releases it if the page goes away. The `done` list is read and written only while holding it.
+Two locks, both needed before a download starts:
+
+1. `navigator.locks.request('rfe-job', { ifAvailable: true })` in `start()`, shared by all tabs and windows of one eBay site. The browser releases it if the page goes away.
+2. The `job:<tab id>` record in `background.js`, shared by all eBay sites. `job-begin` answers `{ ok: true }`, or `{ ok: false, busy: true }` when another tab is working.
+
+When another record exists, its tab gets a `ping`. If it answers that it is not running, or is gone, the record is removed. If it stays silent for `PING_MS` (3 s), it counts as working and its record is kept. Pings run outside the `inOrder()` queue, so they delay no other message. A refused tab never sends `job-end`.
+
+The `done` list is read and written only while holding both.
 
 ### Working tab and interruptions
 
-During a job, the tab has `autoDiscardable: false`. `background.js` keeps the original value in `storage.session` under `job:<tab id>` and restores it at the end, on Stop, on error, or when the tab is lost.
+During a job, the tab has `autoDiscardable: false`. `background.js` keeps the original value in `storage.session` under `job:<tab id>`, with a random `id` that tells two jobs of one tab apart, and restores it at the end, on Stop, on error, or when the tab is lost.
 
-A job is lost when its tab is closed (`tabs.onRemoved`), reloaded (`hello` while a record is open), or left (`tabs.onUpdated`, then no answer to `ping`). `interrupted` is then set in `storage.session` for the panel to show.
+A job is lost when its tab is closed (`tabs.onRemoved`), reloaded (`hello` while a record is open), or left (`tabs.onUpdated`, then a `ping` that nobody receives). `interrupted` is then set in `storage.session` for the panel to show.
 
 If the extension itself is reloaded during a job, `storage.session` is cleared, so that tab keeps `autoDiscardable: false` until it is closed.
 
@@ -93,7 +106,17 @@ Internal addresses, not documented by eBay, described here from the code. All ar
 | `request/get` | `params` given by eBay in the row | JSON, content ignored except `error` |
 | `download` | `params` given by eBay in the row | PDF, checked by its `%PDF-` header |
 
-If eBay changes its page, start with `parsePage()` and `parseRow()` in `core.js`. Month names are parsed in French because eBay.fr returns them in French.
+If eBay changes its page, start with `parsePage()` and `parseRow()` in `core.js`.
+
+### Months
+
+eBay writes dates in the language of the site. `toMonth()` tries, in order:
+
+1. An exact month name next to a year, in French, English, German, Italian, Spanish, Dutch or Polish, short or long. A word that only starts like a month is ignored ("Settlement 2026").
+2. A Chinese date.
+3. A date in figures. `01/11/2026` is read only if a day above 12 in the period tells the order. Otherwise the month is unknown, never guessed.
+
+A statement with an unknown month can still be downloaded, as `unknown-month`. The real date format has only been seen on eBay.fr.
 
 ### Error handling
 
@@ -131,9 +154,9 @@ In `src/config.js`. Values are slow on purpose, to go easy on eBay.
 - `SAFE_PATH` restricts writes to `ebay-statements/`. Any new folder or file type must be added there.
 - PDF names end with the statement identifier (`pathFor()`), so two accounts or two statements of one month never share a name. A PDF is never overwritten (`uniquify`). `report.txt` is.
 - Chrome uses a `data:` URL, Firefox a `blob:` URL (reasons in `toUrl()`).
-- `storage.local` holds a single key, `done`: a list of `<statement id>|summary` or `|full`.
+- `storage.local` holds `done`, a list of `<statement id>|summary` or `|full`, and `site`, the last eBay site whose statements page was opened.
 - The panel's `localStorage` holds `theme`, only when the user picked the theme the system does not use.
-- Permissions: `downloads`, `storage`, `sidePanel` (Chrome), and access to `https://www.ebay.fr/*` to find the statements tab. The script only runs on `https://www.ebay.fr/mes/transaction-reports*`.
+- Permissions: `downloads`, `storage`, `sidePanel` (Chrome), and access to the 20 eBay sites to find the statements tab. The script only runs on their `/mes/transaction-reports*` page.
 
 ## Tests
 
@@ -148,7 +171,7 @@ python3 scripts/build.py
 python3 tests/e2e.py [screenshot_folder]
 ```
 
-It simulates 61 months of statements, with shortened delays, and blocks all real network access. It covers full and partial downloads, eBay errors, unreadable or incomplete lists, two tabs starting together, lost tabs, and `autoDiscardable`. With a folder, it also takes screenshots in both themes.
+It simulates 61 months of statements, with shortened delays, and blocks all real network access. It covers full and partial downloads, eBay errors, unreadable or incomplete lists, two tabs or two eBay sites starting together, a frozen tab, the site opened by the icon, lost tabs, and `autoDiscardable`. With a folder, it also takes screenshots in both themes.
 
 Playwright cannot click the extension icon, so the panel is opened as a tab. Check the icon click, and Firefox, by hand.
 
