@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "Financial Statements for eBay",
   "short_name": "eBay Statements",
-  "version": "0.7.1",
+  "version": "0.8.0",
   "description": "Download all your eBay financial statements as PDFs in one click, sorted by month. Unofficial extension.",
   "icons": {
     "16": "icons/16.png",
