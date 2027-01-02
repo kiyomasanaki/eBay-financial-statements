@@ -205,6 +205,15 @@ async def two_tabs(p, ext):
         both = await b.done(); assert one < both and both == want, len(both)
         assert await b.job() == 0
 
+async def dead_record(p, ext):
+    """A record left by a tab that is gone, or that works no more, does not block the next download."""
+    async with browser(p, ext) as b:
+        ebay2, panel2 = await b.second_window(); await listed(b.panel); await listed(panel2)
+        idle = await panel2.evaluate("chrome.windows.getCurrent().then(w => chrome.tabs.query({windowId: w.id, url: 'https://www.ebay.fr/mes/*'})).then(t => t[0].id)")
+        await b.panel.evaluate("id => chrome.storage.session.set({'job:999999': {original: true, id: 'a'}, ['job:' + id]: {original: true, id: 'b'}})", idle)
+        await only(b.panel, 'month'); await go(b.panel); assert (await finished(b.panel)).startswith('Finished. 2 saved')
+        assert await b.job() == 0
+
 async def interruptions(p, ext):
     for how in ('reload', 'close', 'leave'):
         async with browser(p, ext) as b:
@@ -287,7 +296,7 @@ async def main():
     for k, v in dict(pauseMs=5, pollMs=150, prepareTimeoutMs=3000, retryMs=10, busyMs=50).items(): c = re.sub(rf'{k}: [^,]+,', f'{k}: {v},', c)
     (tmp / 'src/config.js').write_text(c)
     async with async_playwright() as p:
-        for test in (full_run, selection, two_accounts, failures, bad_lists, two_tabs, interruptions, discarding, theme):
+        for test in (full_run, selection, two_accounts, failures, bad_lists, two_tabs, dead_record, interruptions, discarding, theme):
             await test(p, tmp); print('OK', test.__name__, flush=True)
         if len(sys.argv) > 1: await pictures(p, tmp, sys.argv[1]); print('OK pictures')
 if __name__ == "__main__": asyncio.run(main())

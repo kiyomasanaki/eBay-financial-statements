@@ -6,7 +6,7 @@
   const cfg = globalThis.RFE_CONFIG;
   const core = globalThis.RFE_CORE;
   const BASE = `${location.origin}/mes/ajax/transaction-reports`;
-  const LOCK = 'rfe-job';                 // shared by every www.ebay.fr tab and window
+  const LOCK = 'rfe-job';                 // shared by every tab and window of this eBay site; the background covers the other sites
   const LIST_FRESH_MS = 5 * 60 * 1000;    // older lists are read again before a download
 
   class StopError extends Error {}      // the user clicked Stop
@@ -165,13 +165,12 @@
     emit({ phase: 'running', result: null, diagnostic: null, tasks: {}, note: 'Starting...' });
     try {
       await navigator.locks.request(LOCK, { ifAvailable: true }, async (lock) => {
-        if (!lock) {
-          emit({ phase: 'idle', note: '' });
-          port.postMessage({ type: 'busy' });
-          return;
-        }
+        const refuse = () => { emit({ phase: 'idle', note: '' }); port.postMessage({ type: 'busy' }); };
+        if (!lock) return refuse();
         abort = new AbortController();
-        await tell('job-begin');
+        const answer = await tell('job-begin');
+        if (answer?.busy) return refuse();
+        if (!answer?.ok) throw new Error('Could not start the download. Reload the eBay page, then start again.');
         let end = {};
         try {
           end = await run(items);
@@ -299,7 +298,7 @@
   }
 
   // ---------- Panel and background ----------
-  const tell = async (type) => { try { await api.runtime.sendMessage({ type }); } catch { /* nobody is listening */ } };
+  const tell = async (type) => { try { return await api.runtime.sendMessage({ type }); } catch { return null; /* nobody is listening */ } };
 
   api.runtime.onConnect.addListener((port) => {
     if (port.name !== 'panel') return;

@@ -32,12 +32,39 @@ const inOrder = (task) => {
   return result;
 };
 
-async function jobBegin(tabId) {
+// Is this tab still downloading? A tab that exists but stays silent counts as working: it may only be slow.
+const PING_MS = 3000;
+async function isWorking(tabId) {
+  let timer;
+  const silent = new Promise((ok) => { timer = setTimeout(ok, PING_MS, true); });
+  const answer = api.tabs.sendMessage(tabId, { type: 'ping' }).then((a) => !!a?.running, () => false);
+  try { return await Promise.race([answer, silent]); } finally { clearTimeout(timer); }
+}
+
+// Runs the task only if the record is still the one that was checked.
+const ifSameJob = (tabId, id, task) => inOrder(async () => { if ((await readJob(tabId))?.id === id) await task(tabId); });
+
+// The record is also the lock shared by every eBay site: navigator.locks stops at one site.
+// Returns the record in the way, or null once this tab holds the lock.
+async function claim(tabId) {
+  const other = Object.entries(await api.storage.session.get(null)).find(([k]) => k.startsWith('job:') && k !== jobKey(tabId));
+  if (other) return { tabId: Number(other[0].slice(4)), id: other[1].id };
   const known = await readJob(tabId);
   const original = known ? known.original : (await api.tabs.get(tabId)).autoDiscardable ?? true;
-  await api.storage.session.set({ [jobKey(tabId)]: { original } });
+  await api.storage.session.set({ [jobKey(tabId)]: { original, id: crypto.randomUUID() } });
   await api.storage.session.remove('interrupted');
   await setDiscardable(tabId, false);
+  return null;
+}
+
+// Other tabs are asked outside the queue, so a silent one delays nobody else.
+async function jobBegin(tabId) {
+  for (;;) {
+    const other = await inOrder(() => claim(tabId));
+    if (!other) return { ok: true };
+    if (await isWorking(other.tabId)) return { ok: false, busy: true };
+    await ifSameJob(other.tabId, other.id, jobEnd);
+  }
 }
 
 async function jobEnd(tabId) {
@@ -56,11 +83,10 @@ async function jobLost(tabId) {
 api.tabs.onRemoved.addListener((tabId) => { inOrder(() => jobLost(tabId)); });
 api.tabs.onUpdated.addListener((tabId, change) => {
   if (!change.status) return;
-  inOrder(async () => {
-    if (!(await readJob(tabId))) return;
-    const alive = await api.tabs.sendMessage(tabId, { type: 'ping' }).catch(() => null);
-    if (!alive?.running) await jobLost(tabId);
-  });
+  (async () => {
+    const job = await inOrder(() => readJob(tabId));
+    if (job && !(await isWorking(tabId))) await ifSameJob(tabId, job.id, jobLost);
+  })().catch((e) => console.error(e));
 });
 
 // ---------- Files ----------
@@ -93,7 +119,7 @@ async function save({ path, b64, mime }) {
 
 const HANDLERS = {
   save: (msg) => save(msg),
-  'job-begin': (_msg, tabId) => inOrder(() => jobBegin(tabId)),
+  'job-begin': (_msg, tabId) => jobBegin(tabId),
   'job-end': (_msg, tabId) => inOrder(() => jobEnd(tabId)),
   // A page that has just loaded cannot be working: an open record means the job died with the old page.
   hello: (_msg, tabId) => inOrder(() => jobLost(tabId)),
